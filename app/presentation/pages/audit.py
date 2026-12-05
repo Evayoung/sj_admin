@@ -54,9 +54,9 @@ def _actor_pill(actor_name: str, actor_email: str) -> Div:
              style=f"width: 24px; height: 24px; background-color: {color}; font-size: 0.75rem;"),
         Div(
             Span(label, cls="fw-bold d-block", style=f"color: {color}; font-size: 0.82rem; line-height: 1.1;"),
-            Small(actor_email or "alademercy93@gmail.com", cls="text-muted", style="font-size: 0.72rem;"),
+            Small(actor_email or "Account email unavailable", cls="text-muted admin-actor-email", style="font-size: 0.72rem; overflow-wrap: anywhere;"),
         ),
-        cls="d-flex align-items-center py-1 px-2 rounded-3",
+        cls="d-flex align-items-center py-1 px-2 rounded-3 admin-activity-actor",
         style=f"background-color: {bg}; border: 1px solid rgba(0,0,0,0.05); display: inline-flex;",
     )
 

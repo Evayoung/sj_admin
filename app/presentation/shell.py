@@ -195,7 +195,7 @@ def admin_bottom_nav(current: str = "/") -> Div:
             for label, href, icon in main_items
         ],
         A(
-            Icon("list", size="1.25em", cls="mb-1"),
+            Icon("list", cls="mb-1 fs-5"),
             Small("Menu", cls="d-block admin-bottom-small"),
             href="#",
             data_bs_toggle="offcanvas",

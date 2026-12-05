@@ -35,6 +35,7 @@ def orders_page(orders: list, active_status: str = "all", selected_fragment: Any
                                 hx_get="/orders/editor",
                                 hx_target="#order-detail",
                                 hx_swap="innerHTML",
+                                hx_indicator="#order-detail-loading",
                             ),
                             cls="d-flex align-items-center justify-content-between mb-3",
                         ),
@@ -42,11 +43,12 @@ def orders_page(orders: list, active_status: str = "all", selected_fragment: Any
                         _orders_list(orders, active_status),
                         cls="p-3",
                     ),
-                    lg=5, cols=12, cls="mb-3",
+                    lg=5, span=12, cls="mb-3",
                 ),
                 Col(
                     Div(
-                        selected_fragment or Card(
+                        Div(Span("Loading order details…", cls="ms-2"), id="order-detail-loading", cls="htmx-indicator admin-editor-loading", role="status", aria_live="polite"),
+                        Div(selected_fragment or Card(
                             Div(
                                 H3("Order Detail", cls="admin-section-title mb-0"),
                                 cls="mb-3",
@@ -56,10 +58,9 @@ def orders_page(orders: list, active_status: str = "all", selected_fragment: Any
                                 cls="p-4 text-center",
                             ),
                             cls="p-3",
-                        ),
-                        id="order-detail",
+                        ), id="order-detail", cls="admin-editor-panel"),
                     ),
-                    lg=7, cols=12, cls="mb-3",
+                    lg=7, span=12, cls="mb-3",
                 ),
                 cls="g-3",
             ),
@@ -111,6 +112,7 @@ def _orders_list(orders: list, status: str = "all") -> Div:
                 hx_get=f'/orders/detail?order_id={item.get("id", "")}',
                 hx_target="#order-detail",
                 hx_swap="innerHTML",
+                hx_indicator="#order-detail-loading",
             )
         )
     return Div(

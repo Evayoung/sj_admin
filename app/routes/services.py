@@ -26,16 +26,16 @@ except ImportError:
 def register_service_routes(app: Any) -> None:
 
     @app.get("/services")
-    def services_list(new: int = 0):
+    def services_list(new: int = 0, list_page: int = 1):
         services = get_all_services()
         editor = service_editor_fragment(None) if new else None
-        return page_frame(*services_page(services, selected_fragment=editor), current="/services", title="Services")
+        return page_frame(*services_page(services, selected_fragment=editor, list_page=list_page), current="/services", title="Services")
 
     @app.get("/services/list")
-    def services_list_fragment():
+    def services_list_fragment(page: int = 1):
         """HTMX: return updated services list fragment."""
         services = get_all_services()
-        return _services_list(services)
+        return _services_list(services, page)
 
     @app.get("/services/editor")
     def service_editor(service_id: str = ""):

@@ -86,7 +86,7 @@ def _media_grid(files: list) -> Div:
                             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';",
                         ),
                         Div(
-                            Icon("image", cls="text-muted", size="3rem"),
+                            Icon("image", cls="text-muted fs-1"),
                             cls="d-none align-items-center justify-content-center w-100 h-100",
                         ),
                         cls="position-relative overflow-hidden",
@@ -96,7 +96,7 @@ def _media_grid(files: list) -> Div:
                         P(name, cls="text-truncate small fw-semibold mb-2", title=name),
                         Div(
                             Button(
-                                Icon("trash", size="0.8rem"),
+                                Icon("trash", cls="small"),
                                 cls="btn btn-outline-danger btn-sm",
                                 title="Delete image",
                                 hx_post="/media/delete",
@@ -107,7 +107,7 @@ def _media_grid(files: list) -> Div:
                                 hx_disabled_elt="this",
                             ),
                             Button(
-                                Icon("copy", size="0.8rem"), " Copy URL",
+                                Icon("copy", cls="small"), " Copy URL",
                                 type="button",
                                 cls="btn btn-outline-primary btn-sm flex-grow-1",
                                 title="Copy public URL",
@@ -120,7 +120,7 @@ def _media_grid(files: list) -> Div:
                     cls="border shadow-xs h-100",
                     body_cls="p-0",
                 ),
-                cols=6,
+                span=6,
                 md=4,
                 lg=3,
                 cls="mb-3",

@@ -42,10 +42,10 @@ def metrics_row(data: dict) -> list:
     """Render metrics row (extracted for HTMX auto-refresh)."""
     return [
         Row(
-            Col(summary_card("Products", str(data.get("products", 0)), "box-seam"), lg=3, md=6, cols=6, cls="mb-3"),
-            Col(summary_card("Categories", str(data.get("categories", 0)), "tags"), lg=3, md=6, cols=6, cls="mb-3"),
-            Col(summary_card("New Inquiries", str(data.get("inquiries", 0)), "inbox"), lg=3, md=6, cols=6, cls="mb-3"),
-            Col(summary_card("Orders Active", str(data.get("orders", 0)), "cart"), lg=3, md=6, cols=6, cls="mb-3"),
+            Col(summary_card("Products", str(data.get("products", 0)), "box-seam"), span=12, lg=3, md=6, cls="mb-3"),
+            Col(summary_card("Categories", str(data.get("categories", 0)), "tags"), span=12, lg=3, md=6, cls="mb-3"),
+            Col(summary_card("New Inquiries", str(data.get("inquiries", 0)), "inbox"), span=12, lg=3, md=6, cls="mb-3"),
+            Col(summary_card("Orders Active", str(data.get("orders", 0)), "cart"), span=12, lg=3, md=6, cls="mb-3"),
             cls="g-3",
         ),
     ]
@@ -72,19 +72,19 @@ def dashboard_page(data: dict) -> list:
             Row(
                 Col(
                     A(Icon("plus-circle", cls="me-2"), Span("Add Product"), href="/products?new=1", cls="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center text-truncate small fw-semibold"),
-                    lg=3, md=6, cols=6, cls="mb-2",
+                    span=6, lg=3, md=6, cls="mb-2",
                 ),
                 Col(
                     A(Icon("file-earmark-plus", cls="me-2"), Span("New Proposal"), href="/documents?kind=proposal&new=1", cls="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center text-truncate small fw-semibold"),
-                    lg=3, md=6, cols=6, cls="mb-2",
+                    span=6, lg=3, md=6, cls="mb-2",
                 ),
                 Col(
                     A(Icon("inbox", cls="me-2"), Span("View Inquiries"), href="/inquiries", cls="btn btn-outline-secondary w-100 py-2 d-flex align-items-center justify-content-center text-truncate small fw-semibold"),
-                    lg=3, md=6, cols=6, cls="mb-2",
+                    span=6, lg=3, md=6, cls="mb-2",
                 ),
                 Col(
                     A(Icon("gear", cls="me-2"), Span("Settings"), href="/settings", cls="btn btn-outline-secondary w-100 py-2 d-flex align-items-center justify-content-center text-truncate small fw-semibold"),
-                    lg=3, md=6, cols=6, cls="mb-2",
+                    span=6, lg=3, md=6, cls="mb-2",
                 ),
                 cls="g-2 mb-4",
             ),
@@ -174,7 +174,7 @@ def dashboard_page(data: dict) -> list:
                         P("Real-time record of operations performed by the two sister owners.", cls="text-muted small mb-0"),
                     ),
                     A("Full Audit Trail →", href="/audit-trail", cls="btn btn-outline-primary btn-sm fw-semibold"),
-                    cls="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom",
+                    cls="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3 pb-3 border-bottom",
                 ),
                 _activity_list(data.get("recent_activity", [])),
                 cls="p-4 border-0 shadow-sm",
@@ -187,7 +187,7 @@ def dashboard_page(data: dict) -> list:
 def _activity_list(activity: list) -> Div:
     if not activity:
         return Div(
-            Icon("clock-history", cls="text-muted mb-2", size="2rem"),
+            Icon("clock-history", cls="text-muted mb-2 fs-2"),
             P("No activity logged yet", cls="text-muted mb-0"),
             P("Actions by Mercy or Christianah will appear here.", cls="text-muted small"),
             cls="text-center py-4",
@@ -199,15 +199,15 @@ def _activity_list(activity: list) -> Div:
             Div(
                 Div(
                     _actor_pill(item.get("actor_name", "Admin"), item.get("actor_email", "")),
-                    Span(item.get("details", ""), cls="ms-3 small fw-medium text-dark flex-grow-1"),
-                    cls="d-flex align-items-center flex-grow-1 mb-1 mb-md-0",
+                    Span(item.get("details", ""), cls="small fw-medium text-dark flex-grow-1 admin-activity-details"),
+                    cls="d-flex flex-column flex-sm-row align-items-start gap-2 flex-grow-1 mb-1 mb-md-0 admin-activity-primary",
                 ),
                 Div(
                     _action_badge(item.get("action", "")),
                     Span(item.get("created_at", "")[11:16], cls="ms-2 font-monospace text-muted small"),
-                    cls="d-flex align-items-center ms-md-3",
+                    cls="d-flex align-items-center gap-2 flex-wrap ms-md-3 admin-activity-meta",
                 ),
-                cls="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between py-2 border-bottom",
+                cls="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2 py-2 border-bottom admin-activity-row",
             )
         )
     return Div(*rows)
@@ -217,7 +217,7 @@ def _inquiries_list(inquiries: list) -> Div:
     """Render recent inquiries list."""
     if not inquiries:
         return Div(
-            Icon("inbox", cls="text-muted mb-2", size="2rem"),
+            Icon("inbox", cls="text-muted mb-2 fs-2"),
             P("No inquiries yet", cls="text-muted mb-0"),
             P("Inquiries from the public site will appear here.", cls="text-muted small"),
             cls="text-center py-4",
@@ -247,7 +247,7 @@ def _orders_list(orders: list) -> Div:
     """Render recent orders list."""
     if not orders:
         return Div(
-            Icon("cart", cls="text-muted mb-2", size="2rem"),
+            Icon("cart", cls="text-muted mb-2 fs-2"),
             P("No orders yet", cls="text-muted mb-0"),
             P("Orders will appear here once customers place them.", cls="text-muted small"),
             cls="text-center py-4",

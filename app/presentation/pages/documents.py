@@ -76,6 +76,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                     hx_get="/documents/quick-receipt-form",
                                     hx_target="#document-editor",
                                     hx_swap="innerHTML",
+                                    hx_indicator="#document-editor-loading",
                                     hx_disabled_elt="this",
                                 ),
                                 Button(
@@ -84,6 +85,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                     hx_get="/documents/editor?new=1",
                                     hx_target="#document-editor",
                                     hx_swap="innerHTML",
+                                    hx_indicator="#document-editor-loading",
                                     hx_disabled_elt="this",
                                 ),
                                 cls="d-flex gap-2",
@@ -99,7 +101,8 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                 # Right Editor Panel
                 Col(
                     Div(
-                        selected_fragment or Card(
+                        Div(Span("Loading document workspace…", cls="ms-2"), id="document-editor-loading", cls="htmx-indicator admin-editor-loading", role="status", aria_live="polite"),
+                        Div(selected_fragment or Card(
                             Div(
                                 H3("Document Workspace", cls="admin-section-title mb-0"),
                                 cls="mb-3",
@@ -114,6 +117,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                         hx_get="/documents/editor?kind=proposal",
                                         hx_target="#document-editor",
                                         hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
                                     ),
                                     Button(
                                         "Quotation",
@@ -121,6 +125,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                         hx_get="/documents/editor?kind=quotation",
                                         hx_target="#document-editor",
                                         hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
                                     ),
                                     Button(
                                         "Invoice",
@@ -128,6 +133,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                         hx_get="/documents/editor?kind=invoice",
                                         hx_target="#document-editor",
                                         hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
                                     ),
                                     Button(
                                         "Receipt",
@@ -135,14 +141,14 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                         hx_get="/documents/editor?kind=receipt",
                                         hx_target="#document-editor",
                                         hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
                                     ),
                                     cls="d-flex flex-column flex-sm-row gap-2 justify-content-center",
                                 ),
                                 cls="p-4 text-center",
                             ),
                             cls="p-3",
-                        ),
-                        id="document-editor",
+                        ), id="document-editor", cls="admin-editor-panel"),
                     ),
                     lg=7, span=12, cls="mb-3",
                 ),
@@ -211,6 +217,7 @@ def _documents_list(documents: list, kind: str = "all", status: str = "all") -> 
                 hx_get=f"/documents/editor?doc_id={doc_id}",
                 hx_target="#document-editor",
                 hx_swap="innerHTML",
+                hx_indicator="#document-editor-loading",
             )
         )
     return Div(

@@ -53,7 +53,7 @@ def _require_admin_login(req, session):
     return Redirect(f"/login?next_path={quote(next_path, safe='/?=&')}")
 
 
-JS_VERSION = "20261205-login-mobile"
+JS_VERSION = "20261205-mobile-editor-feedback"
 
 app = FastHTML(secret_key=settings.secret_key, session_cookie=settings.session_cookie)
 app.add_middleware(SameOriginMutationMiddleware)

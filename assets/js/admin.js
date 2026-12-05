@@ -10,6 +10,17 @@ document.addEventListener('htmx:afterRequest', function() {
   if (loadingBar) loadingBar.style.opacity = '0';
 });
 
+// Bring mobile editors into view after a list item is opened or saved.
+document.addEventListener('htmx:afterSwap', function(event) {
+  const target = event.detail && event.detail.target;
+  if (!target || !target.matches('#category-editor, #product-editor, #service-editor, #order-detail, #document-editor')) return;
+  if (window.matchMedia('(max-width: 991.98px)').matches) {
+    window.requestAnimationFrame(function() {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+});
+
 // Dynamic line items builder for documents
 window.addDocumentItemRow = function() {
   const container = document.getElementById('document-items-container');

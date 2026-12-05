@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from fasthtml.common import A, Div, Form, H3, Img, Input, Label, Option, P, Select, Textarea, Span
-from faststrap import Badge, Button, Card, Col, Container, Icon, Row
+from faststrap import Badge, Button, Card, Col, CollectionView, Icon, ListItem, Modal, Row
 
 from app.presentation.page_helpers import empty_state, filter_pill
 
 
-def products_page(products: list, categories: list, active_category: str = "all", selected_fragment: Any = None) -> list:
+def products_page(products: list, categories: list, active_category: str = "all", selected_fragment: Any = None, list_page: int = 1) -> list:
     """Render products management page."""
     return [
         Div(
@@ -26,12 +26,13 @@ def products_page(products: list, categories: list, active_category: str = "all"
                                 hx_get="/products/editor",
                                 hx_target="#product-editor",
                                 hx_swap="innerHTML",
+                                hx_indicator="#product-editor-loading",
                             ),
                             cls="d-flex align-items-center justify-content-between mb-3",
                         ),
                         # Category filter
                         _category_filter(categories, active_category),
-                        _products_list(products, active_category),
+                        _products_list(products, active_category, list_page),
                         cls="p-3",
                     ),
                     lg=5, span=12, cls="mb-3",
@@ -39,18 +40,18 @@ def products_page(products: list, categories: list, active_category: str = "all"
                 # Editor panel
                 Col(
                     Div(
-                        selected_fragment or Card(
+                        Div(Span("Loading product editor…", cls="ms-2"), id="product-editor-loading", cls="htmx-indicator admin-editor-loading", role="status", aria_live="polite"),
+                        Div(selected_fragment or Card(
                             Div(
                                 H3("Product Editor", cls="admin-section-title mb-0"),
                                 cls="mb-3",
                             ),
                             Div(
-                                P("Select a product to edit, or click Add to create a new one.", cls="text-muted"),
+                                P("Choose a product to preview or edit it, or click Add to create one.", cls="text-muted"),
                                 cls="p-4 text-center",
                             ),
                             cls="p-3",
-                        ),
-                        id="product-editor",
+                        ), id="product-editor", cls="admin-editor-panel"),
                     ),
                     lg=7, span=12, cls="mb-3",
                 ),
@@ -73,7 +74,7 @@ def _category_filter(categories: list, active: str) -> Div:
     return Div(*items, cls="admin-filter-bar mb-3")
 
 
-def _products_list(products: list, category: str = "all") -> Div:
+def _products_list(products: list, category: str = "all", page: int = 1) -> Div:
     """Render products list."""
     if not products:
         return Div(
@@ -84,44 +85,70 @@ def _products_list(products: list, category: str = "all") -> Div:
             hx_swap="outerHTML",
         )
 
+    page_size = 5
+    page_count = max(1, (len(products) + page_size - 1) // page_size)
+    page = min(max(1, page), page_count)
+    page_products = products[(page - 1) * page_size:page * page_size]
     items = []
-    for prod in products:
+    previews = []
+    for prod in page_products:
         stock_cls = {"in_stock": "success", "made_to_order": "warning", "discontinued": "danger"}.get(
             prod.get("stock_status", ""), "secondary"
         )
-        items.append(
-            A(
-                Div(
-                    Div(
-                        Img(src=prod.get("image_url", ""), alt="", cls="rounded me-2",
-                            style="width:40px;height:40px;object-fit:cover;") if prod.get("image_url") else "",
-                        Div(
-                            P(prod.get("name", ""), cls="fw-semibold mb-0"),
-                            P(f'{prod.get("category_slug", "")} · {prod.get("price", "")}', cls="text-muted small mb-0"),
-                            cls="flex-grow-1",
-                        ),
-                        cls="d-flex align-items-center flex-grow-1",
-                    ),
-                    Div(
-                        Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls, cls="me-2"),
-                        Badge("Featured", variant="warning") if prod.get("is_featured") else "",
-                        cls="d-flex align-items-center",
-                    ),
-                    cls="d-flex align-items-center justify-content-between py-2",
-                ),
-                href="#",
-                cls="text-decoration-none text-dark border-bottom",
+        product_id = str(prod.get("id", ""))
+        preview_id = f"product-preview-{product_id}"
+        items.append(ListItem(
+            title=prod.get("name", "Untitled product"),
+            subtitle=f'{prod.get("category_slug", "")} · {prod.get("price", "")}',
+            leading=Img(src=prod.get("image_url", ""), alt="", cls="rounded-2", style="width:2.5rem;height:2.5rem;object-fit:cover;") if prod.get("image_url") else Icon("box-seam", cls="text-primary"),
+            trailing=Div(
+                Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls),
+                Badge("Featured", variant="warning") if prod.get("is_featured") else "",
+                Button("Preview", cls="btn btn-sm btn-outline-secondary", type="button",
+                       data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
+                Button(Span("Edit", cls="admin-edit-label"), Span("Loading", cls="admin-edit-loading"), cls="btn btn-sm btn-primary admin-edit-request", type="button",
                 hx_get=f'/products/editor?product_id={prod.get("id", "")}',
                 hx_target="#product-editor",
                 hx_swap="innerHTML",
-            )
-        )
+                hx_indicator="#product-editor-loading",
+                ),
+                cls="d-flex align-items-center gap-2 flex-wrap justify-content-end",
+            ),
+            density="comfortable",
+            cls="product-admin-item border rounded-3 px-3 py-2 mb-2",
+        ))
+        previews.append(Modal(
+            Div(
+                Img(src=prod.get("image_url", ""), alt=prod.get("name", ""), cls="img-fluid rounded-3 mb-3") if prod.get("image_url") else Div(),
+                P(prod.get("price", ""), cls="h5 fw-bold"),
+                P(prod.get("description") or "No description has been added yet.", cls="text-body-secondary"),
+                P(prod.get("highlight", ""), cls="small text-body-secondary") if prod.get("highlight") else Div(),
+                Div(Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls),
+                    Badge("Featured", variant="warning", cls="ms-2") if prod.get("is_featured") else Div()),
+            ),
+            modal_id=preview_id,
+            title=prod.get("name", "Product preview"),
+            centered=True,
+            scrollable=True,
+            size="md",
+        ))
+    pager = Div(
+        Span(f"{(page - 1) * page_size + 1}–{min(page * page_size, len(products))} of {len(products)} products", cls="small text-body-secondary me-auto"),
+        A("Previous", href=f"/products?category={category}&list_page={page - 1}", cls="btn btn-sm btn-outline-secondary" if page > 1 else "btn btn-sm btn-outline-secondary disabled",
+          hx_get=f"/products/list?category={category}&page={page - 1}", hx_target="#products-list", hx_swap="outerHTML"),
+        A("Next", href=f"/products?category={category}&list_page={page + 1}", cls="btn btn-sm btn-outline-secondary" if page < page_count else "btn btn-sm btn-outline-secondary disabled",
+          hx_get=f"/products/list?category={category}&page={page + 1}", hx_target="#products-list", hx_swap="outerHTML"),
+        cls="d-flex align-items-center gap-2 pt-2",
+    )
     return Div(
-        *items,
+        CollectionView(*items, mode="list", list_density="comfortable", label="Products"),
+        pager,
+        *previews,
         id="products-list",
         hx_get=f"/products/list?category={category}",
         hx_trigger="refreshList from:body",
         hx_swap="outerHTML",
+        aria_live="polite",
     )
 
 
@@ -146,7 +173,6 @@ def product_editor_fragment(product: dict | None, categories: list) -> Card:
     stock_status = product.get("stock_status", "in_stock") if product else "in_stock"
     is_featured = product.get("is_featured", False) if product else False
     is_active = product.get("is_active", True) if product else True
-    sort_order = product.get("sort_order", 0) if product else 0
 
     category_options = [Option("Select category", value="", selected=not category_slug)]
     for cat in categories:
@@ -216,13 +242,6 @@ def product_editor_fragment(product: dict | None, categories: list) -> Card:
                     Label("Highlight / Badge", fr="prod-highlight", cls="form-label fw-semibold small"),
                     Input(type="text", name="highlight", id="prod-highlight", value=highlight,
                           cls="form-control", placeholder="e.g. Best Seller, New Arrival, Wholesale ready"),
-                    cls="col-12 col-md-6 mb-3",
-                ),
-            ),
-            Row(
-                Div(
-                    Label("Display Order", fr="prod-sort", cls="form-label fw-semibold small"),
-                    Input(type="number", name="sort_order", id="prod-sort", value=str(sort_order), min="0", step="1", cls="form-control"),
                     cls="col-12 col-md-6 mb-3",
                 ),
             ),

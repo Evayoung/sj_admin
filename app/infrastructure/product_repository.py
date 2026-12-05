@@ -1,9 +1,12 @@
 """Supabase-backed product CRUD."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 from app.infrastructure.supabase_client import get_service_client, has_supabase
+
+logger = logging.getLogger(__name__)
 
 
 def _client():
@@ -18,8 +21,9 @@ def get_all_products(category_slug: str = "") -> list[dict]:
         query = client.table("products").select("*")
         if category_slug and category_slug != "all":
             query = query.eq("category_slug", category_slug)
-        return getattr(query.order("sort_order").order("created_at", desc=True).execute(), "data", []) or []
+        return getattr(query.order("is_featured", desc=True).order("name").execute(), "data", []) or []
     except Exception:
+        logger.exception("Could not list products from Supabase")
         return []
 
 

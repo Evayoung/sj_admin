@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from fasthtml.common import A, Div, Form, H3, Img, Input, Label, P, Select, Textarea, Span
-from faststrap import Badge, Button, Card, Col, Container, Icon, Row
+from faststrap import Badge, Button, Card, Col, CollectionView, Icon, ListItem, Modal, Row
 
 from app.presentation.page_helpers import empty_state, filter_pill
 
 
-def categories_page(categories: list, selected_fragment: Any = None) -> list:
+def categories_page(categories: list, selected_fragment: Any = None, list_page: int = 1) -> list:
     """Render categories management page."""
     return [
         Div(
@@ -26,10 +26,11 @@ def categories_page(categories: list, selected_fragment: Any = None) -> list:
                                 hx_get="/categories/editor",
                                 hx_target="#category-editor",
                                 hx_swap="innerHTML",
+                                hx_indicator="#category-editor-loading",
                             ),
                             cls="d-flex align-items-center justify-content-between mb-3",
                         ),
-                        _categories_list(categories),
+                        _categories_list(categories, list_page),
                         cls="p-3",
                     ),
                     lg=5, span=12, cls="mb-3",
@@ -37,18 +38,18 @@ def categories_page(categories: list, selected_fragment: Any = None) -> list:
                 # Editor panel
                 Col(
                     Div(
-                        selected_fragment or Card(
+                        Div(Span("Loading category editor…", cls="ms-2"), id="category-editor-loading", cls="htmx-indicator admin-editor-loading", role="status", aria_live="polite"),
+                        Div(selected_fragment or Card(
                             Div(
                                 H3("Category Editor", cls="admin-section-title mb-0"),
                                 cls="mb-3",
                             ),
                             Div(
-                                P("Select a category to edit, or click Add to create a new one.", cls="text-muted"),
+                                P("Choose a category to see its details and edit it, or click Add to create one.", cls="text-muted"),
                                 cls="p-4 text-center",
                             ),
                             cls="p-3",
-                        ),
-                        id="category-editor",
+                        ), id="category-editor", cls="admin-editor-panel"),
                     ),
                     lg=7, span=12, cls="mb-3",
                 ),
@@ -58,7 +59,7 @@ def categories_page(categories: list, selected_fragment: Any = None) -> list:
     ]
 
 
-def _categories_list(categories: list) -> Div:
+def _categories_list(categories: list, page: int = 1) -> Div:
     """Render categories list."""
     if not categories:
         return Div(
@@ -69,41 +70,65 @@ def _categories_list(categories: list) -> Div:
             hx_swap="outerHTML",
         )
 
+    page_size = 5
+    page_count = max(1, (len(categories) + page_size - 1) // page_size)
+    page = min(max(1, page), page_count)
+    page_categories = categories[(page - 1) * page_size:page * page_size]
     items = []
-    for cat in categories:
+    previews = []
+    for cat in page_categories:
         status_cls = "success" if cat.get("is_active", True) else "secondary"
-        items.append(
-            A(
-                Div(
-                    Div(
-                        Icon(cat.get("icon", "tag"), cls="me-2 text-primary"),
-                        Div(
-                            P(cat.get("label", ""), cls="fw-semibold mb-0"),
-                            P(f'/{cat.get("slug", "")}', cls="text-muted small mb-0"),
-                            cls="flex-grow-1",
-                        ),
-                        cls="d-flex align-items-center flex-grow-1",
-                    ),
-                    Div(
-                        Badge("Active" if cat.get("is_active", True) else "Inactive", variant=status_cls, cls="me-2"),
-                        Span(str(cat.get("sort_order", 0)), cls="text-muted small"),
-                        cls="d-flex align-items-center",
-                    ),
-                    cls="d-flex align-items-center justify-content-between py-2",
-                ),
-                href="#",
-                cls="text-decoration-none text-dark border-bottom",
+        cat_id = str(cat.get("id", ""))
+        preview_id = f"category-preview-{cat_id}"
+        items.append(ListItem(
+            title=cat.get("label", "Untitled category"),
+            subtitle=f'/{cat.get("slug", "")}',
+            leading=Icon(cat.get("icon", "tag"), cls="text-primary"),
+            trailing=Div(
+                Badge("Active" if cat.get("is_active", True) else "Inactive", variant=status_cls),
+                Button("Preview", cls="btn btn-sm btn-outline-secondary", type="button",
+                       data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
+                Button(Span("Edit", cls="admin-edit-label"), Span("Loading", cls="admin-edit-loading"), cls="btn btn-sm btn-primary admin-edit-request", type="button",
                 hx_get=f'/categories/editor?category_id={cat.get("id", "")}',
                 hx_target="#category-editor",
                 hx_swap="innerHTML",
-            )
-        )
+                hx_indicator="#category-editor-loading",
+                ),
+                cls="d-flex align-items-center gap-2 flex-wrap justify-content-end",
+            ),
+            density="comfortable",
+            cls="category-admin-item border rounded-3 px-3 py-2 mb-2",
+        ))
+        previews.append(Modal(
+            Div(
+                Img(src=cat.get("image_url", ""), alt=cat.get("label", ""), cls="img-fluid rounded-3 mb-3") if cat.get("image_url") else Div(),
+                P(cat.get("description") or "No description has been added yet.", cls="text-body-secondary"),
+                Div(Badge("Active" if cat.get("is_active", True) else "Inactive", variant=status_cls),
+                    Span(f'Sort order {cat.get("sort_order", 0)}', cls="small text-body-secondary ms-2")),
+            ),
+            modal_id=preview_id,
+            title=cat.get("label", "Category preview"),
+            centered=True,
+            scrollable=True,
+            size="md",
+        ))
+    pager = Div(
+        Span(f"{(page - 1) * page_size + 1}–{min(page * page_size, len(categories))} of {len(categories)} categories", cls="small text-body-secondary me-auto"),
+        A("Previous", href=f"/categories/list?page={page - 1}", cls="btn btn-sm btn-outline-secondary" if page > 1 else "btn btn-sm btn-outline-secondary disabled",
+          hx_get=f"/categories/list?page={page - 1}", hx_target="#categories-list", hx_swap="outerHTML"),
+        A("Next", href=f"/categories/list?page={page + 1}", cls="btn btn-sm btn-outline-secondary" if page < page_count else "btn btn-sm btn-outline-secondary disabled",
+          hx_get=f"/categories/list?page={page + 1}", hx_target="#categories-list", hx_swap="outerHTML"),
+        cls="d-flex align-items-center gap-2 pt-2",
+    )
     return Div(
-        *items,
+        CollectionView(*items, mode="list", list_density="comfortable", label="Categories"),
+        pager,
+        *previews,
         id="categories-list",
         hx_get="/categories/list",
         hx_trigger="refreshList from:body",
         hx_swap="outerHTML",
+        aria_live="polite",
     )
 
 

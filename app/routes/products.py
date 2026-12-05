@@ -30,17 +30,17 @@ except ImportError:
 def register_product_routes(app: Any) -> None:
 
     @app.get("/products")
-    def products_list(category: str = "all", new: int = 0):
+    def products_list(category: str = "all", new: int = 0, list_page: int = 1):
         products = get_all_products(category)
         categories = get_all_categories()
         editor = product_editor_fragment(None, categories) if new else None
-        return page_frame(*products_page(products, categories, category, selected_fragment=editor), current="/products", title="Products")
+        return page_frame(*products_page(products, categories, category, selected_fragment=editor, list_page=list_page), current="/products", title="Products")
 
     @app.get("/products/list")
-    def products_list_fragment(category: str = "all"):
+    def products_list_fragment(category: str = "all", page: int = 1):
         """HTMX: return updated products list fragment."""
         products = get_all_products(category)
-        return _products_list(products, category)
+        return _products_list(products, category, page)
 
     @app.get("/products/editor")
     def product_editor(product_id: str = ""):
@@ -69,7 +69,6 @@ def register_product_routes(app: Any) -> None:
         stock_status: str = "in_stock",
         is_featured: bool = False,
         is_active: bool = False,
-        sort_order: int = 0,
     ):
         """HTMX: save product (create or update)."""
         # Parse images list
@@ -113,7 +112,6 @@ def register_product_routes(app: Any) -> None:
             "image_url": image_url,
             "images": gallery_images,
             "stock_status": stock_status,
-            "sort_order": max(0, int(sort_order or 0)),
             "is_featured": bool(is_featured),
             "is_active": bool(is_active),
         }

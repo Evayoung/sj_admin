@@ -26,16 +26,16 @@ except ImportError:
 def register_category_routes(app: Any) -> None:
 
     @app.get("/categories")
-    def categories_list(new: int = 0):
+    def categories_list(new: int = 0, list_page: int = 1):
         categories = get_all_categories()
         editor = category_editor_fragment(None) if new else None
-        return page_frame(*categories_page(categories, selected_fragment=editor), current="/categories", title="Categories")
+        return page_frame(*categories_page(categories, selected_fragment=editor, list_page=list_page), current="/categories", title="Categories")
 
     @app.get("/categories/list")
-    def categories_list_fragment():
+    def categories_list_fragment(page: int = 1):
         """HTMX: return updated categories list fragment."""
         categories = get_all_categories()
-        return _categories_list(categories)
+        return _categories_list(categories, page)
 
     @app.get("/categories/editor")
     def category_editor(category_id: str = ""):
