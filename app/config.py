@@ -24,6 +24,14 @@ if _vercel_val not in ("1", "true"):
 _configured_secret_key = os.getenv("SJ_ADMIN_SECRET_KEY", "").strip()
 if _vercel_val in ("1", "true") and not _configured_secret_key:
     raise RuntimeError("SJ_ADMIN_SECRET_KEY must be configured for Vercel deployments.")
+_admin_public_url = os.getenv("SJ_ADMIN_PUBLIC_URL", "").strip()
+if not _admin_public_url:
+    _vercel_public_domain = (
+        os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+        or os.getenv("VERCEL_URL", "").strip()
+    )
+    if _vercel_public_domain:
+        _admin_public_url = f"https://{_vercel_public_domain}"
 
 
 @dataclass(frozen=True)
@@ -37,6 +45,7 @@ class Settings:
     admin_username: str = os.getenv("SJ_ADMIN_USERNAME", "")
     admin_password: str = os.getenv("SJ_ADMIN_PASSWORD", "")
     public_site_url: str = os.getenv("PUBLIC_SITE_URL", "http://localhost:5058")
+    admin_public_url: str = _admin_public_url
     # Store contact defaults (overridable from Admin Settings)
     whatsapp_number: str = os.getenv("WHATSAPP_NUMBER", "2348026022672")
     phone_number: str = os.getenv("PHONE_NUMBER", "+234 (911) 507-6282")

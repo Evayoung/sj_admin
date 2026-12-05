@@ -100,11 +100,13 @@ def _products_list(products: list, category: str = "all", page: int = 1) -> Div:
         items.append(ListItem(
             title=Span(prod.get("name", "Untitled product"), cls="admin-record-title"),
             subtitle=Span(f'{prod.get("category_slug", "")} · {prod.get("price", "")}', cls="admin-record-subtitle"),
+            meta=Div(
+                Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls),
+                Badge("Featured", variant="warning") if prod.get("is_featured") else "",
+                cls="admin-product-badges",
+            ),
             leading=Img(src=prod.get("image_url", ""), alt="", cls="rounded-2", style="width:2.5rem;height:2.5rem;object-fit:cover;") if prod.get("image_url") else Icon("box-seam", cls="text-primary"),
             trailing=Div(
-                Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls),
-                Div(
-                Badge("Featured", variant="warning") if prod.get("is_featured") else "",
                 Div(
                 Button(Icon("eye", aria_hidden="true"), Span("Preview", cls="visually-hidden"), cls="btn btn-sm btn-outline-secondary admin-record-action admin-record-action-preview", type="button", aria_label=f'Preview {prod.get("name", "product")}', title="Preview",
                        data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
@@ -115,8 +117,6 @@ def _products_list(products: list, category: str = "all", page: int = 1) -> Div:
                 hx_indicator="#product-editor-loading",
                 ),
                 cls="admin-record-actions",
-                ),
-                cls="admin-product-badges",
                 ),
                 cls="admin-record-controls",
             ),

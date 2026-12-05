@@ -105,6 +105,33 @@
   color: var(--admin-primary-dark, #4a2d8f);
   font-weight: 700;
 }
+.document-list-card .faststrap-list-view {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.document-list-item { display: block; }
+.document-list-row { min-width: 0; }
+.document-list-summary { flex: 0 0 auto; text-align: right; }
+.document-list-item .badge { font-size: .68rem; }
+.document-actions-toggle { color: var(--admin-primary-dark); border-color: var(--admin-border); }
+.document-add-item { color: var(--admin-primary-dark) !important; border-color: var(--admin-primary) !important; }
+.document-add-item:hover, .document-add-item:focus-visible { color: #fff !important; background: var(--admin-primary) !important; }
+.document-editor-card .btn-danger { color: #fff; }
+.document-editor-card .btn-outline-danger { color: #a51f32 !important; background: #fff !important; border-color: #b02a37 !important; }
+.document-editor-card .btn-outline-danger:hover,
+.document-editor-card .btn-outline-danger:focus-visible { color: #fff !important; background: #a51f32 !important; border-color: #a51f32 !important; }
+.document-editor-card .btn { padding-block: .45rem; }
+.document-editor-card .btn-sm { min-height: 38px; padding-block: .35rem; }
+.document-filter-bar { row-gap: .5rem; margin-bottom: 1.15rem !important; }
+.document-list-item:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
+@media (max-width: 575.98px) {
+  .document-list-row { align-items: flex-start !important; }
+  .document-list-summary { max-width: 43%; }
+  .document-list-summary .badge { white-space: normal; }
+  .document-filter-bar { padding-block: .2rem .45rem; }
+  .document-list-card > .card-body { padding: .75rem; }
+}
 @media (max-width: 767.98px) {
   .document-editor-card { padding: 1rem !important; }
   .document-editor-card .doc-item-row > [class*="col-"] { margin-bottom: 0.65rem !important; }
@@ -558,9 +585,14 @@ body {
 .admin-record-title { font-weight: 650; white-space: nowrap; }
 .admin-record-subtitle { color: var(--admin-text-muted); font-size: .8rem; white-space: nowrap; }
 .admin-record-list-card > .card-body { padding: .75rem; }
+.admin-record-list-card .faststrap-list-view { border: 0; border-radius: 0; background: transparent; }
 .admin-record-controls { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
 .admin-record-actions { display: flex; align-items: center; gap: .5rem; }
-.admin-product-badges { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+.product-admin-item .faststrap-list-item-content { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "subtitle" "meta"; align-items: center; }
+.product-admin-item .faststrap-list-item-title { grid-area: title; min-width: 0; }
+.product-admin-item .faststrap-list-item-subtitle { grid-area: subtitle; min-width: 0; }
+.product-admin-item .faststrap-list-item-meta { grid-area: meta; min-width: 0; }
+.admin-product-badges { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
 .product-admin-item .faststrap-list-item-leading img { width: 2rem !important; height: 2rem !important; }
 .admin-record-action { position: relative; width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: .2rem; }
 .admin-record-action::before { content: ""; position: absolute; inset: -4px; }
@@ -590,8 +622,7 @@ body {
   .service-admin-item .faststrap-list-item-trailing,
   .product-admin-item .faststrap-list-item-trailing { flex: 0 0 auto; }
   .admin-record-controls { max-width: 4.7rem; }
-  .admin-record-controls > .badge,
-  .admin-product-badges > .badge { max-width: 4.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-record-controls > .badge { max-width: 4.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-record-action { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; }
 }
 

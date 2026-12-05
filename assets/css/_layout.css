@@ -373,9 +373,14 @@ body {
 .admin-record-subtitle { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .admin-record-title { font-weight: 650; white-space: nowrap; }
 .admin-record-subtitle { color: var(--admin-text-muted); font-size: .8rem; white-space: nowrap; }
+.admin-record-list-card .faststrap-list-view { border: 0; border-radius: 0; background: transparent; }
 .admin-record-controls { flex-direction: column; align-items: flex-end !important; gap: .4rem !important; }
 .admin-record-actions { display: flex; align-items: center; gap: .5rem; }
-.admin-product-badges { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+.product-admin-item .faststrap-list-item-content { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "subtitle" "meta"; align-items: center; }
+.product-admin-item .faststrap-list-item-title { grid-area: title; min-width: 0; }
+.product-admin-item .faststrap-list-item-subtitle { grid-area: subtitle; min-width: 0; }
+.product-admin-item .faststrap-list-item-meta { grid-area: meta; min-width: 0; }
+.admin-product-badges { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
 .product-admin-item .faststrap-list-item-leading img { width: 2rem !important; height: 2rem !important; }
 .admin-record-action { position: relative; width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: .2rem; }
 .admin-record-action::before { content: ""; position: absolute; inset: -4px; }
@@ -399,8 +404,7 @@ body {
   .service-admin-item .faststrap-list-item-trailing,
   .product-admin-item .faststrap-list-item-trailing { flex: 0 0 auto; }
   .admin-record-controls { max-width: 4.7rem; }
-  .admin-record-controls > .badge,
-  .admin-product-badges > .badge { max-width: 4.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-record-controls > .badge { max-width: 4.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-record-action { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; }
 }
 

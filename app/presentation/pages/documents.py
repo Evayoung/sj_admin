@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fasthtml.common import (
     A, Button as HButton, Div, Form, H1, H2, H3, H4, H5, Hr, Img, Input, Label, Option, P,
@@ -32,6 +32,16 @@ def _format_currency(amount: float | int | str, currency: str = "NGN") -> str:
         return f"{currency} {val:,.2f}"
     except Exception:
         return f"{currency} {amount}"
+
+
+def _admin_portal_url(path: str) -> str:
+    """Build absolute client portal links on the admin deployment, never localhost."""
+    base = (settings.admin_public_url or "").strip().rstrip("/")
+    parsed = urlsplit(base)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"}:
+        return ""
+    return f"{base}{path}"
 
 
 def _kind_badge(kind: str) -> Span:
@@ -70,31 +80,44 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                         Div(
                             H3("Business Documents", cls="admin-section-title mb-0"),
                             Div(
-                                Button(
-                                    Icon("receipt", cls="me-1"), "Quick Receipt",
-                                    cls="btn btn-success btn-sm fw-bold",
-                                    hx_get="/documents/quick-receipt-form",
-                                    hx_target="#document-editor",
-                                    hx_swap="innerHTML",
-                                    hx_indicator="#document-editor-loading",
-                                    hx_disabled_elt="this",
+                                HButton(
+                                    Icon("three-dots-vertical"),
+                                    cls="btn btn-light btn-sm document-actions-toggle",
+                                    type="button",
+                                    data_bs_toggle="dropdown",
+                                    aria_label="Document actions",
+                                    aria_expanded="false",
                                 ),
-                                Button(
-                                    Icon("plus", cls="me-1"), "New Doc",
-                                    cls="btn btn-primary btn-sm",
-                                    hx_get="/documents/editor?new=1",
-                                    hx_target="#document-editor",
-                                    hx_swap="innerHTML",
-                                    hx_indicator="#document-editor-loading",
-                                    hx_disabled_elt="this",
+                                Div(
+                                    HButton(
+                                        Icon("receipt", cls="me-2"), "Quick Receipt",
+                                        cls="dropdown-item",
+                                        type="button",
+                                        hx_get="/documents/quick-receipt-form",
+                                        hx_target="#document-editor",
+                                        hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
+                                        hx_disabled_elt="this",
+                                    ),
+                                    HButton(
+                                        Icon("plus", cls="me-2"), "New Document",
+                                        cls="dropdown-item",
+                                        type="button",
+                                        hx_get="/documents/editor?new=1",
+                                        hx_target="#document-editor",
+                                        hx_swap="innerHTML",
+                                        hx_indicator="#document-editor-loading",
+                                        hx_disabled_elt="this",
+                                    ),
+                                    cls="dropdown-menu dropdown-menu-end shadow-sm",
                                 ),
-                                cls="d-flex gap-2",
+                                cls="dropdown",
                             ),
-                            cls="d-flex align-items-center justify-content-between mb-3",
+                            cls="d-flex align-items-center justify-content-between gap-2 mb-3",
                         ),
                         _kind_filter(active_kind),
                         _documents_list(documents, active_kind, active_status),
-                        cls="p-3",
+                        cls="p-3 document-list-card",
                     ),
                     lg=5, span=12, cls="mb-3",
                 ),
@@ -169,7 +192,7 @@ def _kind_filter(active: str) -> Div:
     items = []
     for val, label in filters:
         items.append(filter_pill(label, f"/documents?kind={val}" if val != "all" else "/documents", active == val))
-    return Div(*items, cls="admin-filter-bar mb-3")
+    return Div(*items, cls="admin-filter-bar mb-4 document-filter-bar")
 
 
 def _documents_list(documents: list, kind: str = "all", status: str = "all") -> Div:
@@ -197,23 +220,24 @@ def _documents_list(documents: list, kind: str = "all", status: str = "all") -> 
             A(
                 Div(
                     Div(
-                        Icon("file-earmark-text", cls="me-2 text-primary"),
                         Div(
-                            P(f"{doc_num} — {cust_name}", cls="fw-semibold mb-0"),
-                            P(f"{doc.get('title', 'Document')} · {date_str}", cls="text-muted small mb-0"),
-                            cls="flex-grow-1",
+                            Icon("file-earmark-text", cls="me-2 text-primary"),
+                            P(doc_num, cls="fw-semibold mb-0 text-truncate"),
+                            cls="d-flex align-items-center min-w-0",
                         ),
-                        cls="d-flex align-items-center flex-grow-1",
+                        P(cust_name, cls="small text-body-secondary mb-0 mt-1 text-truncate"),
+                        P(f"{doc.get('title', 'Document')} · {date_str}", cls="small text-body-secondary mb-0 text-truncate"),
+                        cls="flex-grow-1 min-w-0",
                     ),
                     Div(
-                        P(_format_currency(total, currency), cls="fw-bold mb-0 text-end small"),
-                        Div(_kind_badge(doc_kind), _status_badge(doc_status), cls="mt-1 text-end"),
-                        cls="ms-2",
+                        P(_format_currency(total, currency), cls="fw-bold mb-1 small text-nowrap"),
+                        Div(_kind_badge(doc_kind), _status_badge(doc_status), cls="d-flex flex-wrap gap-1"),
+                        cls="document-list-summary",
                     ),
-                    cls="d-flex align-items-center justify-content-between py-2",
+                    cls="d-flex align-items-center justify-content-between gap-2 py-2 document-list-row",
                 ),
                 href="#",
-                cls="text-decoration-none text-dark border-bottom",
+                cls="text-decoration-none text-body border-bottom document-list-item",
                 hx_get=f"/documents/editor?doc_id={doc_id}",
                 hx_target="#document-editor",
                 hx_swap="innerHTML",
@@ -261,7 +285,8 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
     payment_ref = doc.get("payment_reference", "") if doc else ""
 
     token_url = f"/documents/preview/{access_token}" if access_token else "#"
-    pdf_url = f"/documents/pdf/{doc_id}" if doc_id else "#"
+    absolute_token_url = _admin_portal_url(token_url) if access_token else ""
+    pdf_url = f"/documents/print-pdf/{doc_id}" if doc_id else "#"
 
     # WhatsApp share message (Personalized thank-you message for receipts)
     clean_phone = cust_phone.replace("+", "").replace(" ", "").replace("-", "")
@@ -273,11 +298,11 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
             f"We have received your payment of {paid_val} for '{title}'.\n"
             f"Your official payment receipt ({doc_num or 'REC-Draft'}) is ready.\n\n"
             f"View & Download Your Official Receipt:\n"
-            f"{settings.public_site_url}{token_url}\n\n"
+            f"{absolute_token_url or '[secure receipt link unavailable]'}\n\n"
             f"Thank you for your patronage and trusting us to transform your space."
         )
     else:
-        wa_msg = quote(f"Hello {cust_name}, here is your official {doc_kind.upper()} ({doc_num or 'Draft'}) from SJ Interiors: {settings.public_site_url}{token_url}")
+        wa_msg = quote(f"Hello {cust_name}, here is your official {doc_kind.upper()} ({doc_num or 'Draft'}) from SJ Interiors: {absolute_token_url or '[secure document link unavailable]'}")
 
     return Card(
         Div(
@@ -292,7 +317,7 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
                        hx_target="#document-editor",
                        hx_swap="innerHTML",
                        title="Pre-populate with 6-division official quotation items") if is_new else "",
-                Button("Delete", cls="btn btn-outline-danger btn-sm",
+                Button("Delete", cls="btn btn-outline-danger btn-sm py-1 px-3",
                        hx_post="/documents/delete",
                        hx_vals=f'{{"id": "{doc_id}"}}' if doc_id else "",
                        hx_confirm="Are you sure you want to delete this document?",
@@ -406,12 +431,12 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
             Div(
                 Button(
                     Icon("plus-circle", cls="me-1"), "Add Line Item",
-                    type="button", cls="btn btn-outline-secondary",
+                    type="button", cls="btn btn-outline-primary document-add-item py-1 px-3",
                     onclick="addDocumentItemRow();",
                 ),
                 cls="mb-3",
             ),
-            Div(Strong("Estimated total: "), Span(_format_currency(sum(float(i.get("quantity") or 0) * float(i.get("unit_price") or 0) for i in items), currency), id="document-estimate-total"), cls="text-end fs-5 border-top pt-3 mb-3"),
+            Div(Strong("Receipt total: " if doc_kind == "receipt" else "Estimated total: "), Span(_format_currency(sum(float(i.get("quantity") or 0) * float(i.get("unit_price") or 0) for i in items), currency), id="document-estimate-total"), cls="text-end fs-5 border-top pt-3 mb-3"),
             Row(
                 Div(
                     Label("Payment Terms / Conditions", fr="doc-terms", cls="form-label small fw-bold"),
@@ -457,11 +482,19 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
                     href=f"https://wa.me/{clean_phone}?text={wa_msg}",
                     target="_blank", rel="noreferrer",
                     cls="btn btn-success btn-sm flex-fill fw-bold",
+                ) if clean_phone and absolute_token_url else Button(
+                    Icon("whatsapp", cls="me-1"), "Secure link unavailable",
+                    cls="btn btn-outline-secondary btn-sm flex-fill", type="button", disabled=True,
+                    title="Set SJ_ADMIN_PUBLIC_URL to your deployed admin domain before sharing client links.",
                 ) if clean_phone else "",
                 A(
                     Icon("box-arrow-up-right", cls="me-1"), "Client Portal Link",
-                    href=token_url, target="_blank", rel="noreferrer",
+                    href=absolute_token_url, target="_blank", rel="noreferrer",
                     cls="btn btn-outline-primary btn-sm flex-fill",
+                ) if absolute_token_url else Button(
+                    Icon("box-arrow-up-right", cls="me-1"), "Portal Link Unavailable",
+                    cls="btn btn-outline-secondary btn-sm flex-fill", type="button", disabled=True,
+                    title="Set SJ_ADMIN_PUBLIC_URL to your deployed admin domain to enable secure sharing.",
                 ),
                 A(
                     Icon("printer", cls="me-1"), "Printable PDF",

@@ -350,7 +350,18 @@ def register_document_routes(app: Any) -> None:
         return Div(*elements, id="client-comments-thread")
 
 
-    # Exact server-generated PDF download (consistent on all devices)
+    # Admin PDF uses the authenticated document ID route. Public PDF access
+    # continues to require a valid, unexpired document token below.
+    @app.get("/documents/print-pdf/{id}")
+    def document_admin_pdf(id: str):
+        doc = get_document_by_id(id)
+        if not doc:
+            return JSONResponse({"error": "Document not found"}, status_code=404)
+        pdf_path = build_document_pdf(doc)
+        filename = f"{doc.get('document_number', 'SJ-Document')}.pdf"
+        return FileResponse(str(pdf_path), media_type="application/pdf", filename=filename)
+
+    # Exact server-generated PDF download for client portal token links.
     @app.get("/documents/pdf/{token}")
     @app.get("/documents/download/{token}")
     def document_download_pdf(token: str):

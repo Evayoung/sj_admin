@@ -282,6 +282,12 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
             Paragraph(_money(grand_total), styles["item_right"]),
         ])
 
+    # A receipt records the payment made on this receipt. For partial invoice
+    # payments, its copied invoice line items can sum to more than the amount
+    # received, so the receipt total must come from the payment fields.
+    if is_receipt:
+        grand_total = float(doc.get("amount_paid") or doc.get("total_amount") or grand_total)
+
     items_table = Table(table_data, colWidths=[55 * mm, 85 * mm, 46 * mm])
     table_style_list = [
         ("BACKGROUND", (0, 0), (-1, 0), primary_color),
