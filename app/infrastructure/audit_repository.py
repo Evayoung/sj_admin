@@ -12,14 +12,9 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections import deque
 from typing import Any
 
 from app.infrastructure.supabase_client import get_service_client, has_supabase
-
-# In-memory circular buffer of last 500 audit entries for instant querying & offline resilience
-_LOCAL_AUDIT_LOGS: deque[dict[str, Any]] = deque(maxlen=500)
-
 
 def _get_client_ip(req: Any) -> str:
     """Safely extract client IP from Starlette Request."""
@@ -72,19 +67,16 @@ def log_activity(
         "created_at": now_iso,
     }
 
-    # Always prepend to local memory store
-    _LOCAL_AUDIT_LOGS.appendleft(entry)
-
-    # Persist to Supabase if connected
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                client.table("audit_logs").insert(entry).execute()
-            except Exception:
-                pass
-
-    return entry
+    if not has_supabase():
+        return {}
+    client = get_service_client()
+    if not client:
+        return {}
+    try:
+        rows = getattr(client.table("audit_logs").insert(entry).execute(), "data", []) or []
+        return rows[0] if rows else {}
+    except Exception:
+        return {}
 
 
 def get_audit_logs(
@@ -94,38 +86,22 @@ def get_audit_logs(
     target_type: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieve audit logs with optional filters."""
-    # Check Supabase first
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                query = client.table("audit_logs").select("*").order("created_at", desc=True).limit(limit)
-                if actor:
-                    query = query.ilike("actor_name", f"%{actor}%")
-                if action:
-                    query = query.eq("action", action.upper())
-                if target_type:
-                    query = query.eq("target_type", target_type.lower())
-                res = query.execute()
-                data = getattr(res, "data", [])
-                if data:
-                    return data
-            except Exception:
-                pass
-
-    # Filter local in-memory logs
-    logs = list(_LOCAL_AUDIT_LOGS)
-    if actor:
-        actor_clean = actor.lower()
-        logs = [e for e in logs if actor_clean in e.get("actor_name", "").lower() or actor_clean in e.get("actor_email", "").lower()]
-    if action and action != "ALL":
-        action_clean = action.upper()
-        logs = [e for e in logs if e.get("action") == action_clean]
-    if target_type and target_type != "all":
-        tt_clean = target_type.lower()
-        logs = [e for e in logs if e.get("target_type") == tt_clean]
-
-    return logs[:limit]
+    if not has_supabase():
+        return []
+    client = get_service_client()
+    if not client:
+        return []
+    try:
+        query = client.table("audit_logs").select("*").order("created_at", desc=True).limit(limit)
+        if actor:
+            query = query.ilike("actor_name", f"%{actor}%")
+        if action and action != "ALL":
+            query = query.eq("action", action.upper())
+        if target_type and target_type != "all":
+            query = query.eq("target_type", target_type.lower())
+        return getattr(query.execute(), "data", []) or []
+    except Exception:
+        return []
 
 
 def get_recent_audit_logs(limit: int = 5) -> list[dict[str, Any]]:

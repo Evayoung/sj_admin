@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse
@@ -13,6 +14,7 @@ try:
         convert_invoice_to_receipt,
         create_document,
         delete_document,
+        generate_document_number,
         get_all_documents,
         get_document_by_id,
         get_document_by_token,
@@ -40,6 +42,7 @@ except ImportError:
         convert_invoice_to_receipt,
         create_document,
         delete_document,
+        generate_document_number,
         get_all_documents,
         get_document_by_id,
         get_document_by_token,
@@ -99,24 +102,20 @@ def register_document_routes(app: Any) -> None:
                 "notes": "Official comprehensive quotation covering window dressing, interior decor, luxury bedding, and complete apartment setup.",
                 "document_items": get_official_sample_items(),
             }
-        elif template == "receipt" or kind == "receipt":
-            import random
-            rec_seq = random.randint(100, 999)
+        elif template == "receipt":
             doc = {
                 "kind": "receipt",
-                "document_number": f"REC-2026-0{rec_seq}",
-                "title": "Official Payment Receipt — Soft Furnishing & Bedding",
+                "document_number": generate_document_number("receipt"),
+                "title": "Payment received",
                 "customer_name": "",
                 "customer_phone": "",
                 "customer_email": "",
                 "status": "paid",
                 "payment_method": "Bank Transfer",
                 "payment_reference": "",
-                "terms": "• Thank you for your payment and business with SJ Interior Deco & Beddings.\n• Goods received in good condition cannot be returned after 7 business days.\n• Please keep this receipt as proof of purchase and warranty for fitting accessories.",
-                "notes": "Payment received in full. Production and tailoring scheduled per agreed timeline.",
-                "document_items": [
-                    {"category_group": "1. LIVING ROOM", "description": "Custom Drapery & Eyelet Pleated Curtains", "specification": "Custom drop length tailoring", "quantity": 1, "unit_price": 65000}
-                ],
+                "terms": "",
+                "notes": "",
+                "document_items": [],
             }
         elif inquiry_id:
             inquiry = get_inquiry_by_id(inquiry_id)
@@ -144,7 +143,7 @@ def register_document_routes(app: Any) -> None:
         form_data = await req.form()
 
         doc_id = form_data.get("id", "")
-        kind = form_data.get("kind", "quotation")
+        kind = str(form_data.get("kind", "quotation")).strip().lower()
         doc_number = form_data.get("document_number", "")
         customer_name = form_data.get("customer_name", "")
         customer_phone = form_data.get("customer_phone", "")
@@ -167,21 +166,32 @@ def register_document_routes(app: Any) -> None:
         item_qtys = form_data.getlist("item_qty[]")
         item_prices = form_data.getlist("item_price[]")
 
+        if kind not in {"proposal", "quotation", "invoice", "receipt"}:
+            return toast_fragment("Choose a valid document type.", variant="danger")
+
         items = []
         for i in range(len(item_descs)):
             desc = item_descs[i].strip() if item_descs[i] else ""
-            if desc:
-                cat = item_categories[i].strip() if i < len(item_categories) and item_categories[i] else ""
-                spec = item_specs[i].strip() if i < len(item_specs) and item_specs[i] else ""
-                qty = float(item_qtys[i]) if i < len(item_qtys) and item_qtys[i] else 1.0
-                price = float(item_prices[i]) if i < len(item_prices) and item_prices[i] else 0.0
-                items.append({
-                    "category_group": cat,
-                    "description": desc,
-                    "specification": spec,
-                    "quantity": qty,
-                    "unit_price": price,
-                })
+            qty_raw = item_qtys[i].strip() if i < len(item_qtys) and item_qtys[i] else ""
+            price_raw = item_prices[i].strip() if i < len(item_prices) and item_prices[i] else ""
+            cat = item_categories[i].strip() if i < len(item_categories) and item_categories[i] else ""
+            spec = item_specs[i].strip() if i < len(item_specs) and item_specs[i] else ""
+            if not desc and not qty_raw and not price_raw and not cat and not spec:
+                continue
+            if not desc:
+                return toast_fragment(f"Line {i + 1}: add an item name or remove the empty row.", variant="danger")
+            try:
+                qty = float(qty_raw)
+                price = float(price_raw)
+            except (ValueError, TypeError):
+                return toast_fragment(f"Line {i + 1}: quantity and unit price must be valid numbers.", variant="danger")
+            if not math.isfinite(qty) or qty <= 0 or not math.isfinite(price) or price < 0:
+                return toast_fragment(f"Line {i + 1}: quantity must be above zero and price cannot be negative.", variant="danger")
+            items.append({"category_group": cat, "description": desc, "specification": spec,
+                          "quantity": qty, "unit_price": price})
+
+        if not items:
+            return toast_fragment("Add at least one priced line item before saving.", variant="danger")
 
         doc_data = {
             "kind": kind,
@@ -203,7 +213,9 @@ def register_document_routes(app: Any) -> None:
             try:
                 amount_paid = float(amount_paid_raw) if amount_paid_raw else total
             except (ValueError, TypeError):
-                amount_paid = total
+                return toast_fragment("Enter a valid amount received.", variant="danger")
+            if not math.isfinite(amount_paid) or amount_paid <= 0 or amount_paid > total:
+                return toast_fragment("Amount received must be above zero and no greater than the item total.", variant="danger")
             balance = max(0.0, total - amount_paid)
             doc_data["amount_paid"] = amount_paid
             doc_data["balance_due"] = balance
@@ -266,7 +278,9 @@ def register_document_routes(app: Any) -> None:
         try:
             amount_paid = float(amount_paid_raw) if amount_paid_raw else None
         except (ValueError, TypeError):
-            amount_paid = None
+            return toast_fragment("Enter a valid amount received.", variant="danger")
+        if amount_paid is not None and (not math.isfinite(amount_paid) or amount_paid <= 0):
+            return toast_fragment("Amount received must be greater than zero.", variant="danger")
         receipt = convert_invoice_to_receipt(
             invoice_id,
             amount_paid=amount_paid,
@@ -341,7 +355,7 @@ def register_document_routes(app: Any) -> None:
     @app.get("/documents/download/{token}")
     def document_download_pdf(token: str):
         """Download exact server-generated ReportLab PDF matching official SJ Interiors design."""
-        doc = get_document_by_token(token) or get_document_by_id(token)
+        doc = get_document_by_token(token)
         if not doc:
             return JSONResponse({"error": "Document not found"}, status_code=404)
         pdf_path = build_document_pdf(doc)

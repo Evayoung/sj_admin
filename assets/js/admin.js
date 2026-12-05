@@ -2,10 +2,12 @@
 
 // HTMX loading bar
 document.addEventListener('htmx:beforeRequest', function() {
-  document.getElementById('admin-loading-bar').style.opacity = '1';
+  const loadingBar = document.getElementById('admin-loading-bar');
+  if (loadingBar) loadingBar.style.opacity = '1';
 });
 document.addEventListener('htmx:afterRequest', function() {
-  document.getElementById('admin-loading-bar').style.opacity = '0';
+  const loadingBar = document.getElementById('admin-loading-bar');
+  if (loadingBar) loadingBar.style.opacity = '0';
 });
 
 // Dynamic line items builder for documents
@@ -15,29 +17,41 @@ window.addDocumentItemRow = function() {
   const row = document.createElement('div');
   row.className = 'row align-items-center g-2 doc-item-row';
   row.innerHTML = `
-    <div class="col-12 col-md-3 mb-2">
-      <input type="text" name="item_category[]" placeholder="Category Group (e.g. 1. SITTING ROOM CURTAINS)" class="form-control form-control-sm">
+    <div class="col-12 col-md-3 mb-2"><label class="form-label small d-md-none">Category</label>
+      <input type="text" name="item_category[]" placeholder="e.g. Curtains" aria-label="Item category" class="form-control">
     </div>
-    <div class="col-12 col-md-3 mb-2">
-      <input type="text" name="item_desc[]" placeholder="Item name (e.g. Yards of Curtain)" required class="form-control form-control-sm">
+    <div class="col-12 col-md-3 mb-2"><label class="form-label small d-md-none">Item name</label>
+      <input type="text" name="item_desc[]" placeholder="e.g. Blackout curtain fabric" aria-label="Item name" required class="form-control">
     </div>
-    <div class="col-12 col-md-2 mb-2">
-      <input type="text" name="item_spec[]" placeholder="Spec / Details" class="form-control form-control-sm">
+    <div class="col-12 col-md-2 mb-2"><label class="form-label small d-md-none">Details</label>
+      <input type="text" name="item_spec[]" placeholder="Size, fabric, finish" aria-label="Item details" class="form-control">
     </div>
-    <div class="col-6 col-md-1 mb-2">
-      <input type="number" name="item_qty[]" value="1" step="0.5" min="0.5" placeholder="Qty" required class="form-control form-control-sm">
+    <div class="col-5 col-md-1 mb-2"><label class="form-label small d-md-none">Quantity</label>
+      <input type="number" name="item_qty[]" value="1" step="any" min="0.01" placeholder="Qty" aria-label="Quantity" required class="form-control">
     </div>
-    <div class="col-6 col-md-2 mb-2">
-      <input type="number" name="item_price[]" value="0" step="100" min="0" placeholder="Price" required class="form-control form-control-sm">
+    <div class="col-5 col-md-2 mb-2"><label class="form-label small d-md-none">Unit price (NGN)</label>
+      <input type="number" name="item_price[]" value="" step="0.01" min="0" placeholder="0.00" aria-label="Unit price in Nigerian naira" required class="form-control">
     </div>
-    <div class="col-12 col-md-1 mb-2">
-      <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="this.closest('.row').remove();">
+    <div class="col-2 col-md-1 mb-2">
+      <button type="button" aria-label="Remove line item" class="btn btn-outline-danger w-100" onclick="this.closest('.row').remove();">
         <i class="bi bi-x-lg"></i>
       </button>
     </div>
   `;
   container.appendChild(row);
 };
+
+document.addEventListener('input', function(event) {
+  if (event.target.matches('[name="item_qty[]"], [name="item_price[]"]')) {
+    const total = document.getElementById('document-estimate-total');
+    if (total) {
+      const sum = Array.from(document.querySelectorAll('.doc-item-row')).reduce((acc, item) => {
+        return acc + Number(item.querySelector('[name="item_qty[]"]').value || 0) * Number(item.querySelector('[name="item_price[]"]').value || 0);
+      }, 0);
+      total.textContent = new Intl.NumberFormat('en-NG', {style: 'currency', currency: 'NGN'}).format(sum);
+    }
+  }
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Auto-slug generation for inputs with data-slug-source="true"

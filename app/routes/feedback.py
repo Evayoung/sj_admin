@@ -47,6 +47,8 @@ def register_feedback_routes(app):
         status = form.get("status", "investigating")
         notes = form.get("notes", "")
         assigned_to = form.get("assigned_to", "Mercy")
+        if status not in {"open", "investigating", "resolved"} or assigned_to not in {"Mercy", "Christianah"}:
+            return HTMLResponse("Invalid complaint update.", status_code=400)
 
         updated = update_complaint_status(
             fb_id, status=status, resolution_notes=notes, assigned_to=assigned_to

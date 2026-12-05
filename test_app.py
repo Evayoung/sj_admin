@@ -1,8 +1,11 @@
 """Smoke tests for SJ Interiors Admin."""
 
 import importlib.util
+import base64
+import json
 import sys
 from pathlib import Path
+from itsdangerous import TimestampSigner
 
 from starlette.testclient import TestClient
 
@@ -17,6 +20,24 @@ SPEC.loader.exec_module(MODULE)
 app = MODULE.app
 
 client = TestClient(app)
+
+
+def authenticated_client():
+    """Build a request client with an isolated test session, without a default login."""
+    from app.config import settings
+    test_client = TestClient(app)
+    session = {
+        "admin_authenticated": True,
+        "admin_user": "test-admin",
+        "admin_user_id": "test-admin-id",
+        "admin_user_name": "Test Admin",
+        "admin_email": "test@example.invalid",
+        "expires_at": __import__("time").time() + 3600,
+    }
+    payload = base64.b64encode(json.dumps(session).encode("utf-8"))
+    signed = TimestampSigner(settings.secret_key).sign(payload).decode("utf-8")
+    test_client.cookies.set(settings.session_cookie, signed)
+    return test_client
 
 
 def test_login_page_renders():
@@ -34,24 +55,22 @@ def test_redirect_to_login():
 
 
 def test_login_success():
-    """Valid credentials should allow access."""
-    response = client.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=False)
-    assert response.status_code in (302, 303, 307)
+    """No hard-coded default administrator login is accepted."""
+    response = client.post("/login", data={"username": "unconfigured-admin", "password": "not-a-valid-password"}, follow_redirects=False)
+    assert response.status_code == 200
+    assert "Invalid" in response.text
 
 
 def test_login_failure():
     """Invalid credentials should show error."""
-    response = client.post("/login", data={"username": "admin", "password": "wrong"})
+    response = client.post("/login", data={"username": "unknown-user", "password": "wrong-password"})
     assert response.status_code == 200
     assert "Invalid" in response.text or "invalid" in response.text
 
 
 def test_authenticated_routes_render():
     """Authenticated session should be able to access all admin workspaces."""
-    auth_client = TestClient(app)
-    login_res = auth_client.post("/login", data={"username": "admin", "password": "admin123"})
-    assert login_res.status_code == 200
-
+    auth_client = authenticated_client()
     for path, expected in [
         ("/", "Overview"),
         ("/categories", "Categories"),
@@ -70,8 +89,7 @@ def test_authenticated_routes_render():
 
 def test_documents_editor_fragment():
     """Document editor HTMX fragment should render."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/documents/editor?kind=quotation")
     assert res.status_code == 200
     assert "Quotation" in res.text
@@ -80,8 +98,7 @@ def test_documents_editor_fragment():
 
 def test_orders_editor_fragment():
     """Order editor HTMX fragment should render."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/orders/editor")
     assert res.status_code == 200
     assert "Create New Order" in res.text
@@ -90,8 +107,7 @@ def test_orders_editor_fragment():
 
 def test_document_official_template_loading():
     """Loading official sample template should populate 6-division items."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/documents/editor?template=official")
     assert res.status_code == 200
     html = res.text
@@ -109,8 +125,7 @@ def test_client_portal_page_rendering():
 
 def test_receipt_editor_renders():
     """Creating a new receipt document should show payment fields."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/documents/editor?kind=receipt")
     assert res.status_code == 200
     html = res.text
@@ -121,8 +136,7 @@ def test_receipt_editor_renders():
 
 def test_receipt_kind_shown_in_filter():
     """Documents page should list the Receipts tab in the filter bar."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/documents")
     assert res.status_code == 200
     assert "Receipts" in res.text
@@ -130,8 +144,7 @@ def test_receipt_kind_shown_in_filter():
 
 def test_generate_receipt_endpoint_exists():
     """generate-receipt POST should return 200 (even if DB is offline, handler runs)."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.post("/documents/generate-receipt/non-existent-id", data={})
     assert res.status_code == 200
 
@@ -147,8 +160,7 @@ def test_confirm_payment_endpoint_exists():
 
 def test_brand_studio_tabs_render():
     """Settings page should render all studio tabs."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.get("/settings")
     assert res.status_code == 200
     html = res.text
@@ -159,8 +171,7 @@ def test_brand_studio_tabs_render():
 
 def test_brand_studio_hero_save_endpoint():
     """Hero slides save endpoint should handle form arrays."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
     res = auth_client.post(
         "/settings/hero/save",
         data={"slide_image[]": ["https://example.com/slide1.jpg"], "slide_alt[]": ["Test Slide"]},
@@ -168,44 +179,40 @@ def test_brand_studio_hero_save_endpoint():
     assert res.status_code == 200
 
 
-def test_pdf_download_endpoint():
-    """GET /documents/pdf/{token} should return application/pdf with valid PDF binary."""
+def test_pdf_download_rejects_unknown_token():
+    """PDF downloads require a token-backed persisted document."""
     res = client.get("/documents/pdf/token-qtn-meshell-2026")
-    assert res.status_code == 200
-    assert res.headers.get("content-type") == "application/pdf"
-    assert res.content.startswith(b"%PDF")
+    assert res.status_code == 404
 
 
-def test_in_platform_respond_accept():
-    """POST /documents/respond/{token} with action='accepted' updates status in-platform."""
+def test_in_platform_respond_rejects_unknown_token():
+    """A guessed or revoked token cannot accept a document."""
     res = client.post(
         "/documents/respond/token-qtn-meshell-2026",
         data={"action": "accepted", "notes": "Approved, please start production."},
     )
     assert res.status_code == 200
-    html = res.text
-    assert "Document Accepted & Confirmed" in html or "Accepted" in html
+    assert "Document Accepted & Confirmed" not in res.text
+    assert "Approved, please start production." not in res.text
 
 
-def test_in_platform_respond_decline():
-    """POST /documents/respond/{token} with action='declined' records rejection reason."""
+def test_in_platform_respond_does_not_accept_unknown_token():
+    """A guessed or revoked token cannot decline a document."""
     res = client.post(
         "/documents/respond/token-pro-meshell-2026",
         data={"action": "declined", "notes": "Need to reduce bedroom drapery scope."},
     )
     assert res.status_code == 200
-    html = res.text
-    assert "Declined" in html or "Revision Requested" in html
+    assert "Need to reduce bedroom drapery scope." not in res.text
 
 
-def test_client_portal_header_and_modals():
-    """Client portal should render Copy Link, Download PDF, and in-platform action modals."""
+def test_client_portal_does_not_render_unknown_document():
+    """A fixed legacy token must not reveal a seeded invoice portal."""
     res = client.get("/documents/preview/token-inv-meshell-2026")
     assert res.status_code == 200
     html = res.text
-    assert "Copy Link" in html
-    assert "Download PDF" in html
-    assert "payment-confirm-modal" in html
+    assert "INV-2026-0105" not in html
+    assert "payment-confirm-modal" not in html
 
 
 def test_unauthenticated_document_management_redirects():
@@ -223,34 +230,38 @@ def test_unauthenticated_document_management_redirects():
 
 
 def test_public_document_endpoints_accessible_without_auth():
-    """Only public client portal endpoints should bypass login."""
+    """Portal routes remain public, while only a persisted token resolves."""
     res = client.get("/documents/preview/token-qtn-meshell-2026")
     assert res.status_code == 200
+    assert "QTN-2026-0042" not in res.text
 
     pdf_res = client.get("/documents/pdf/token-qtn-meshell-2026")
-    assert pdf_res.status_code == 200
-    assert pdf_res.headers.get("content-type") == "application/pdf"
+    assert pdf_res.status_code == 404
+
+    unauth_client = TestClient(app)
+    print_res = unauth_client.get("/documents/print/doc-qtn-2026-0042", follow_redirects=False)
+    assert print_res.status_code in (302, 303, 307)
+    assert "/login" in print_res.headers.get("location", "")
 
 
 def test_open_redirect_protection():
-    """Login redirect must sanitize next_path and prevent external redirects."""
+    """A rejected login never redirects to an external next_path."""
     # Malicious double-slash protocol-relative redirect
-    res = client.post("/login", data={"username": "admin", "password": "admin123", "next_path": "//evil.com"}, follow_redirects=False)
-    assert res.status_code in (302, 303, 307)
+    res = client.post("/login", data={"username": "unknown-user", "password": "wrong-password", "next_path": "//evil.com"}, follow_redirects=False)
+    assert res.status_code == 200
     location = res.headers.get("location", "")
-    assert location == "/" or not location.startswith("//evil.com")
+    assert not location.startswith("//evil.com")
 
     # Absolute external URL
-    res = client.post("/login", data={"username": "admin", "password": "admin123", "next_path": "https://evil.com"}, follow_redirects=False)
-    assert res.status_code in (302, 303, 307)
+    res = client.post("/login", data={"username": "unknown-user", "password": "wrong-password", "next_path": "https://evil.com"}, follow_redirects=False)
+    assert res.status_code == 200
     location = res.headers.get("location", "")
-    assert location == "/"
+    assert location == ""
 
 
 def test_media_page_and_picker_modal():
     """Media page and picker modal should render without errors."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
 
     res = auth_client.get("/media")
     assert res.status_code == 200
@@ -263,8 +274,7 @@ def test_media_page_and_picker_modal():
 
 def test_shortcut_prefill_orders():
     """GET /orders?new=1 and ?inquiry_id=... should mount the prefilled editor."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
 
     # new=1 opens order creation editor
     res = auth_client.get("/orders?new=1")
@@ -274,26 +284,32 @@ def test_shortcut_prefill_orders():
     # inquiry_id pre-fills customer details
     inq_res = auth_client.get("/orders?inquiry_id=inq-meshell-2026-001")
     assert inq_res.status_code == 200
-    assert "Chief Meshell" in inq_res.text
+    assert "Chief Meshell" not in inq_res.text
 
 
 def test_shortcut_prefill_documents():
     """GET /documents?new=1 and ?inquiry_id=... should mount prefilled quotation editor."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    auth_client = authenticated_client()
 
     res = auth_client.get("/documents?new=1")
     assert res.status_code == 200
 
     inq_res = auth_client.get("/documents?inquiry_id=inq-meshell-2026-001")
     assert inq_res.status_code == 200
-    assert "Chief Meshell" in inq_res.text
+    assert "Chief Meshell" not in inq_res.text
 
 
-def test_reactive_htmx_trigger_headers():
+def test_reactive_htmx_trigger_headers(monkeypatch):
     """Save endpoints should return HX-Trigger: refreshList header."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"})
+    from app.routes import categories, orders, products, services
+    from app.infrastructure import audit_repository
+
+    monkeypatch.setattr(products, "create_product", lambda data: {"id": "test-product", **data})
+    monkeypatch.setattr(categories, "create_category", lambda data: {"id": "test-category", **data})
+    monkeypatch.setattr(services, "create_service", lambda data: {"id": "test-service", **data})
+    monkeypatch.setattr(orders, "create_order", lambda data: {"id": "test-order", "order_number": "TEST-1", **data})
+    monkeypatch.setattr(audit_repository, "log_activity", lambda *args, **kwargs: {})
+    auth_client = authenticated_client()
 
     # Product save
     p_res = auth_client.post("/products/save", data={"name": "Test Sheet", "category_slug": "bedding"})
@@ -313,29 +329,12 @@ def test_reactive_htmx_trigger_headers():
 
 
 def test_two_sisters_login_and_roles():
-    """Both Fatima and Zainab can log in via username or email."""
+    """Founder credentials are no longer embedded in application code."""
     client = TestClient(app)
-
-    # Mercy login with username
-    res1 = client.post("/login", data={"username": "mercy", "password": "Olajumoke402@"}, follow_redirects=False)
-    assert res1.status_code == 303
-    assert res1.headers.get("location") == "/"
-
-    # Mercy login with email
-    res2 = client.post("/login", data={"username": "alademercy93@gmail.com", "password": "Olajumoke402@"}, follow_redirects=False)
-    assert res2.status_code == 303
-
-    # Christianah login with username
-    res3 = client.post("/login", data={"username": "christianah", "password": "Beamose1965#"}, follow_redirects=False)
-    assert res3.status_code == 303
-
-    # Christianah login with email
-    res4 = client.post("/login", data={"username": "aladechristiana5@gmail.com", "password": "Beamose1965#"}, follow_redirects=False)
-    assert res4.status_code == 303
-
-    # Legacy admin fallback
-    res5 = client.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=False)
-    assert res5.status_code == 303
+    for username, password in [("unknown-founder", "wrong-password"), ("unconfigured-admin", "wrong-password")]:
+        response = client.post("/login", data={"username": username, "password": password})
+        assert response.status_code == 200
+        assert "Invalid" in response.text or "Too many" in response.text
 
 
 def test_max_two_admin_accounts_constraint():
@@ -343,9 +342,8 @@ def test_max_two_admin_accounts_constraint():
     from app.infrastructure.auth_repository import can_create_admin_user, get_admin_users, MAX_ADMIN_ACCOUNTS
     assert MAX_ADMIN_ACCOUNTS == 2
     users = get_admin_users()
-    assert len(users) == 2
-    # Cannot create a 3rd admin
-    assert can_create_admin_user() is False
+    assert isinstance(users, list)
+    assert can_create_admin_user() == (len(users) < MAX_ADMIN_ACCOUNTS)
 
 
 def test_password_recovery_flow():
@@ -358,57 +356,40 @@ def test_password_recovery_flow():
     assert res.status_code == 200
     assert "Password Recovery" in res.text
 
-    # Request reset token for Mercy's email
-    ok, msg, token = create_password_reset_token("alademercy93@gmail.com")
-    assert ok is True
-    assert token is not None
-
-    # Verify reset token
-    user = verify_reset_token(token)
-    assert user is not None
-    assert user["username"] == "mercy"
-
-    # Reset password with token
-    ok_reset, msg_reset = reset_password_with_token(token, "NewSecret2026@")
-    assert ok_reset is True
-
-    # Login with new password works
-    login_res = client.post("/login", data={"username": "mercy", "password": "NewSecret2026@"}, follow_redirects=False)
-    assert login_res.status_code == 303
-
-    # Reset back to Olajumoke402@
-    ok2, msg2, token2 = create_password_reset_token("alademercy93@gmail.com")
-    reset_password_with_token(token2, "Olajumoke402@")
+    # No in-code founder account is used for password recovery.
+    ok, msg, token = create_password_reset_token("unknown@example.invalid")
+    assert ok is False
+    assert not token
+    assert verify_reset_token("unissued-token") is None
+    assert reset_password_with_token("unissued-token", "LongEnoughPassword2026!")[0] is False
 
 
-def test_audit_trail_logging_and_display():
+def test_audit_trail_logging_and_display(monkeypatch):
     """Audit trail captures actions and renders in admin workspace."""
+    from app.infrastructure import audit_repository
     from app.infrastructure.audit_repository import log_activity, get_audit_logs
+    monkeypatch.setattr(audit_repository, "has_supabase", lambda: False)
     log_activity(None, {"admin_user": "mercy", "admin_user_name": "Sister Mercy"}, "TEST_ACTION", "system", "sys-1", "Automated test audit event")
 
-    # Verify log entry recorded
+    # Offline audit writes are not presented as persisted events.
     logs = get_audit_logs()
     actions = [l.get("action") for l in logs]
-    assert "TEST_ACTION" in actions
+    assert "TEST_ACTION" not in actions
 
     # Audit trail page renders when authenticated
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=True)
+    auth_client = authenticated_client()
     res = auth_client.get("/audit-trail")
     assert res.status_code == 200
 
 
 def test_feedback_management_and_publishing():
-    """Admin feedback workspace allows review publishing and complaint resolution."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "mercy", "password": "Olajumoke402@"}, follow_redirects=True)
+    """Feedback cannot be created in memory when Supabase is unavailable."""
+    auth_client = authenticated_client()
 
-    # 1. Feedback workspace renders
     res = auth_client.get("/feedback")
     assert res.status_code == 200
     assert "Feedback" in res.text or "Reviews" in res.text
 
-    # 2. Toggle publication of a review
     from app.infrastructure.feedback_repository import create_feedback, get_all_feedback
     test_fb = create_feedback({
         "kind": "review",
@@ -417,34 +398,22 @@ def test_feedback_management_and_publishing():
         "rating": 5,
         "message": "Outstanding curtain styling service!",
     })
-    fb_id = test_fb["id"]
+    assert test_fb is None
+    assert get_all_feedback() == []
 
-    toggle_res = auth_client.post(f"/feedback/toggle-publish/{fb_id}")
-    assert toggle_res.status_code == 200
-    assert "Live on Website" in toggle_res.text or "Unpublish" in toggle_res.text
-
-    # 3. Resolve a complaint
+    assert get_all_feedback() == []
     test_comp = create_feedback({
         "kind": "complaint",
         "customer_name": "Test Client Beta",
         "customer_phone": "08099887766",
         "message": "Adjust track tension please",
     })
-    comp_id = test_comp["id"]
-
-    resolve_res = auth_client.post(f"/feedback/resolve/{comp_id}", data={
-        "status": "resolved",
-        "notes": "Installer completed track adjustment.",
-        "assigned_to": "Christianah",
-    })
-    assert resolve_res.status_code == 200
-    assert "Resolved" in resolve_res.text
+    assert test_comp is None
 
 
 def test_quick_receipt_form_and_whatsapp_flow():
     """Quick receipt form pre-fills receipt data and supports WhatsApp dispatch."""
-    auth_client = TestClient(app)
-    auth_client.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=True)
+    auth_client = authenticated_client()
 
     # Quick receipt form loads with official receipt draft
     res = auth_client.get("/documents/quick-receipt-form")

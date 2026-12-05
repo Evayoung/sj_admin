@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from fasthtml.common import (
     A, Button as HButton, Div, Form, H1, H2, H3, H4, H5, Hr, Img, Input, Label, Option, P,
-    Script, Select, Small, Span, Table, Tbody, Td, Textarea, Th, Thead, Title, Tr, Ul, Li,
+    Script, Select, Small, Span, Strong, Table, Tbody, Td, Textarea, Th, Thead, Title, Tr, Ul, Li,
 )
 from faststrap import Badge, Button, Card, Col, Container, Icon, Row
 
@@ -105,7 +105,7 @@ def documents_page(documents: list, active_kind: str = "all", active_status: str
                                 cls="mb-3",
                             ),
                             Div(
-                                Icon("file-earmark-text", size="3rem", cls="text-muted mb-3"),
+                                Icon("file-earmark-text", cls="text-muted mb-3 fs-1"),
                                 P("Select a document to edit, or create a new proposal, quotation, invoice, or receipt.", cls="text-muted"),
                                 Div(
                                     Button(
@@ -233,23 +233,23 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
     cust_email = doc.get("customer_email", "") if doc else (inquiry.get("email", "") if inquiry else "")
     title = doc.get("title", f"Interior Decoration & Furnishing for {cust_name or 'Client'}") if doc else f"Interior Decoration & Furnishing for {cust_name or 'Client'}"
     subtitle = doc.get("subtitle", "SJ Interiors — Deco and Beddings Supply") if doc else "SJ Interiors — Deco and Beddings Supply"
-    notes = doc.get("notes", "Prices include standard delivery within Kwara State. Custom curtain measurements will be verified prior to stitching.") if doc else "Prices include standard delivery within Kwara State. Custom curtain measurements will be verified prior to stitching."
-    terms = doc.get("terms", "70% advance payment required to commence production; 30% balance payable upon delivery/installation.") if doc else "70% advance payment required to commence production; 30% balance payable upon delivery/installation."
+    notes = doc.get("notes", "") if doc else ""
+    terms = doc.get("terms", "") if doc else ""
     status = doc.get("status", "draft") if doc else "draft"
-    currency = doc.get("currency", "NGN") if doc else "NGN"
+    currency = (doc.get("currency") or "NGN") if doc else "NGN"
     access_token = doc.get("access_token", "") if doc else ""
     inquiry_id = doc.get("inquiry_id", "") if doc else (inquiry.get("id", "") if inquiry else "")
 
-    items = doc.get("document_items", []) if doc else []
+    items = list(doc.get("document_items", []) or []) if doc else []
     if not items and inquiry:
         # Pre-fill line items from inquiry
         for svc in (inquiry.get("selected_services", []) or []):
             items.append({"description": f"{svc.replace('-', ' ').title()} Package", "quantity": 1, "unit_price": 0})
     if not items:
-        items = [{"description": "Curtain & Blind Custom Styling (Living Room)", "quantity": 1, "unit_price": 45000}]
+        items = [{"description": "", "quantity": 1, "unit_price": ""}]
 
-    amount_paid = float(doc.get("amount_paid", 0) if doc else 0)
-    balance_due = float(doc.get("balance_due", 0) if doc else 0)
+    amount_paid = float((doc.get("amount_paid") or 0) if doc else 0)
+    balance_due = float((doc.get("balance_due") or 0) if doc else 0)
     payment_method = doc.get("payment_method", "Bank Transfer") if doc else "Bank Transfer"
     payment_ref = doc.get("payment_reference", "") if doc else ""
 
@@ -399,20 +399,21 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
             Div(
                 Button(
                     Icon("plus-circle", cls="me-1"), "Add Line Item",
-                    type="button", cls="btn btn-outline-secondary btn-sm",
+                    type="button", cls="btn btn-outline-secondary",
                     onclick="addDocumentItemRow();",
                 ),
                 cls="mb-3",
             ),
+            Div(Strong("Estimated total: "), Span(_format_currency(sum(float(i.get("quantity") or 0) * float(i.get("unit_price") or 0) for i in items), currency), id="document-estimate-total"), cls="text-end fs-5 border-top pt-3 mb-3"),
             Row(
                 Div(
                     Label("Payment Terms / Conditions", fr="doc-terms", cls="form-label small fw-bold"),
-                    Textarea(name="terms", id="doc-terms", rows="3", cls="form-control form-control-sm")(terms),
+                    Textarea(name="terms", id="doc-terms", rows="3", cls="form-control")(terms),
                     cls="col-12 col-md-6 mb-3",
                 ),
                 Div(
                     Label("Internal Notes / Delivery Info", fr="doc-notes", cls="form-label small fw-bold"),
-                    Textarea(name="notes", id="doc-notes", rows="3", cls="form-control form-control-sm")(notes),
+                    Textarea(name="notes", id="doc-notes", rows="3", cls="form-control")(notes),
                     cls="col-12 col-md-6 mb-3",
                 ),
             ),
@@ -464,7 +465,7 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
             ),
             cls="mt-3",
         ) if not is_new else ""),
-        cls="p-3 shadow-sm",
+        cls="p-3 shadow-sm document-editor-card",
     )
 
 
@@ -479,38 +480,15 @@ def _render_items_editor_rows(items: list[dict]) -> Div:
         cls="mb-1 text-uppercase",
     )
     rows = [header_row]
-    for idx, item in enumerate(items):
-        cat_group = item.get("category_group", "")
-        desc = item.get("description", "")
-        spec = item.get("specification", "")
-        qty = item.get("quantity", 1)
-        price = item.get("unit_price", 0)
+    for item in items:
         rows.append(
             Row(
-                Div(
-                    Input(type="text", name="item_category[]", value=cat_group, placeholder="Category (e.g. 1. CURTAINS)", cls="form-control form-control-sm"),
-                    cls="col-12 col-md-3 mb-2",
-                ),
-                Div(
-                    Input(type="text", name="item_desc[]", value=desc, placeholder="Item name", required=True, cls="form-control form-control-sm"),
-                    cls="col-12 col-md-3 mb-2",
-                ),
-                Div(
-                    Input(type="text", name="item_spec[]", value=spec, placeholder="Spec / Estimation details", cls="form-control form-control-sm"),
-                    cls="col-12 col-md-2 mb-2",
-                ),
-                Div(
-                    Input(type="number", name="item_qty[]", value=str(qty), step="0.5", min="0.5", placeholder="Qty", required=True, cls="form-control form-control-sm"),
-                    cls="col-4 col-md-1 mb-2",
-                ),
-                Div(
-                    Input(type="number", name="item_price[]", value=str(price), step="100", min="0", placeholder="Price", required=True, cls="form-control form-control-sm"),
-                    cls="col-5 col-md-2 mb-2",
-                ),
-                Div(
-                    Button(Icon("x-lg"), type="button", cls="btn btn-outline-danger btn-sm w-100", onclick="this.closest('.row').remove();"),
-                    cls="col-3 col-md-1 mb-2",
-                ),
+                Div(Label("Category", cls="form-label small d-md-none"), Input(type="text", name="item_category[]", value=item.get("category_group", ""), placeholder="e.g. Curtains", cls="form-control", aria_label="Item category"), cls="col-12 col-md-3 mb-2"),
+                Div(Label("Item name", cls="form-label small d-md-none"), Input(type="text", name="item_desc[]", value=item.get("description", ""), placeholder="e.g. Blackout curtain fabric", required=True, cls="form-control", aria_label="Item name"), cls="col-12 col-md-3 mb-2"),
+                Div(Label("Details", cls="form-label small d-md-none"), Input(type="text", name="item_spec[]", value=item.get("specification", ""), placeholder="Size, fabric, finish", cls="form-control", aria_label="Item details"), cls="col-12 col-md-2 mb-2"),
+                Div(Label("Quantity", cls="form-label small d-md-none"), Input(type="number", name="item_qty[]", value=str(item.get("quantity", 1)), step="any", min="0.01", placeholder="Qty", required=True, cls="form-control", aria_label="Quantity"), cls="col-5 col-md-1 mb-2"),
+                Div(Label("Unit price (NGN)", cls="form-label small d-md-none"), Input(type="number", name="item_price[]", value=str(item.get("unit_price", "")), step="0.01", min="0", placeholder="0.00", required=True, cls="form-control", aria_label="Unit price in Nigerian naira"), cls="col-5 col-md-2 mb-2"),
+                Div(Button(Icon("x-lg"), type="button", cls="btn btn-outline-danger w-100", onclick="this.closest('.row').remove();", aria_label="Remove line item"), cls="col-2 col-md-1 mb-2"),
                 cls="align-items-center g-2 doc-item-row",
             )
         )
@@ -632,7 +610,7 @@ def client_portal_page(doc: dict) -> tuple:
     if status == "accepted":
         decision_zone = Div(
             Div(
-                Icon("check-circle-fill", size="1.5rem", cls="text-success me-3"),
+                Icon("check-circle-fill", cls="text-success me-3 fs-4"),
                 Div(
                     H5("Document Accepted & Confirmed", cls="fw-bold text-success mb-1"),
                     P(f"Thank you for your approval! This document was accepted on {client_decision_at or created}. Our team is processing your project.", cls="small text-secondary mb-0"),
@@ -645,7 +623,7 @@ def client_portal_page(doc: dict) -> tuple:
     elif status == "declined":
         decision_zone = Div(
             Div(
-                Icon("x-circle-fill", size="1.5rem", cls="text-danger me-3"),
+                Icon("x-circle-fill", cls="text-danger me-3 fs-4"),
                 Div(
                     H5("Document Declined / Revision Requested", cls="fw-bold text-danger mb-1"),
                     P(f"Reason: {client_notes or 'Revision requested by client.'}", cls="small text-secondary mb-0"),
@@ -658,7 +636,7 @@ def client_portal_page(doc: dict) -> tuple:
     elif kind == "invoice" and payment_claimed:
         decision_zone = Div(
             Div(
-                Icon("hourglass-split", size="1.5rem", cls="text-warning me-3"),
+                Icon("hourglass-split", cls="text-warning me-3 fs-4"),
                 Div(
                     H5("Payment Confirmation Submitted", cls="fw-bold text-dark mb-1"),
                     P(f"We received your payment notice ({payment_method} - Ref: {payment_ref or 'Provided'}). Admin verification is underway.", cls="small text-secondary mb-0"),
@@ -932,7 +910,7 @@ def client_portal_page(doc: dict) -> tuple:
                                     H1("SJ Interiors", cls="brand-title mb-0", style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; font-weight: 800; font-size: 1.85rem; letter-spacing: -0.02em;"),
                                     Div("Deco and Beddings", cls="brand-subtitle", style=f"color: {'#125428' if kind == 'receipt' else '#4a1232'}; font-weight: 600; font-size: 1.05rem; margin-bottom: 2px;"),
                                     Div("REDEFINING YOUR SPACE • SIMPLICITY. COMFORT. STYLE.", cls="brand-tagline", style="color: #b87d28; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;"),
-                                    lg=6, cols=12,
+                                    lg=6, span=12,
                                 ),
                                 Col(
                                     Div(
@@ -948,7 +926,7 @@ def client_portal_page(doc: dict) -> tuple:
                                         ),
                                         cls="text-start text-lg-end mt-2 mt-lg-0",
                                     ),
-                                    lg=6, cols=12,
+                                    lg=6, span=12,
                                 ),
                                 cls="align-items-start g-3",
                             ),
@@ -967,7 +945,7 @@ def client_portal_page(doc: dict) -> tuple:
                                         P(cust_phone or "Phone not specified", cls="small text-muted mb-0"),
                                         cls="p-3 bg-light rounded-3 border h-100",
                                     ),
-                                    lg=6, cols=12,
+                                    lg=6, span=12,
                                 ),
                                 Col(
                                     Div(
@@ -976,27 +954,42 @@ def client_portal_page(doc: dict) -> tuple:
                                         P("Valid for 14 days from date issued" if kind != "receipt" else f"Payment acknowledged via {payment_method}", cls="small text-muted mb-0"),
                                         cls="p-3 bg-light rounded-3 border h-100",
                                     ),
-                                    lg=6, cols=12,
+                                    lg=6, span=12,
                                     cls="mt-2 mt-lg-0",
                                 ),
                                 cls="g-3 mb-4",
                             ),
                         ),
-                        # 3. Itemized Table with Deep Brand Header
+                        # 3. Responsive line items: cards on phones, detail table on larger screens.
                         Div(
-                            Table(
-                                Thead(
-                                    Tr(
-                                        Th("ITEM", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; letter-spacing: 0.05em; width: 32%;"),
-                                        Th("DETAILS", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; letter-spacing: 0.05em; width: 44%;"),
-                                        Th("AMOUNT", cls="text-end", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.8rem; letter-spacing: 0.05em; width: 24%;"),
-                                    ),
-                                ),
-                                Tbody(*table_rows),
-                                cls="table table-hover mb-0 align-middle",
-                                style="border: 1px solid #e2e8f0;",
+                            Div(
+                                *[
+                                    Div(
+                                        Strong(str(it.get("description", "Item")), cls="d-block text-dark"),
+                                        Small(str(it.get("specification") or ""), cls="text-muted") if it.get("specification") else "",
+                                        Div(
+                                            Span(f"Qty {float(it.get('quantity', 1)):g}", cls="text-muted small"),
+                                            Span(f"NGN {float(it.get('quantity', 1)) * float(it.get('unit_price', 0)):,.2f}", cls="fw-bold text-dark"),
+                                            cls="d-flex justify-content-between gap-2 mt-2",
+                                        ),
+                                        cls="d-md-none p-3 mb-2 border rounded-3 bg-white",
+                                    ) for it in items
+                                ],
+                                cls="d-md-none mb-4",
                             ),
-                            cls="table-responsive rounded-3 border overflow-hidden mb-4",
+                            Div(
+                                Table(
+                                    Thead(Tr(
+                                        Th("ITEM", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 32%;"),
+                                        Th("DETAILS", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 44%;"),
+                                        Th("AMOUNT", cls="text-end", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.8rem; width: 24%;"),
+                                    )),
+                                    Tbody(*table_rows),
+                                    cls="table table-hover mb-0 align-middle",
+                                    style="border: 1px solid #e2e8f0;",
+                                ),
+                                cls="d-none d-md-block table-responsive rounded-3 border overflow-hidden mb-4",
+                            ),
                         ),
                         # 4. Highlighted Investment Banner (matching sample invoice)
                         Div(
@@ -1007,7 +1000,7 @@ def client_portal_page(doc: dict) -> tuple:
                                     style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; letter-spacing: 0.05em;",
                                 ),
                                 H4(f"NGN {total:,.2f}", cls="fw-bold mb-0 text-dark", style="letter-spacing: -0.01em;") if kind != "receipt" else Div(
-                                    Div(Span("Total: ", cls="text-muted small me-2"), Span(f"NGN {total:,.2f}", cls="fw-semibold text-dark me-3"), Span("Paid: ", cls="text-muted small me-2"), Span(f"NGN {amount_paid:,.2f}", cls="fw-bold text-success me-3"), Span("Balance: ", cls="text-muted small me-2"), Span(f"NGN {balance_due:,.2f}", cls="fw-bold text-dark"), cls="d-flex flex-wrap align-items-center justify-content-end"),
+                                    Div(Span("Payment received: ", cls="text-muted small me-2"), Span(f"NGN {amount_paid:,.2f}", cls="fw-bold text-success me-3"), Span("Invoice balance: ", cls="text-muted small me-2"), Span(f"NGN {balance_due:,.2f}", cls="fw-bold text-dark"), cls="d-flex flex-wrap align-items-center justify-content-end"),
                                     cls="text-end",
                                 ),
                                 cls="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center w-100 gap-2",
@@ -1027,13 +1020,7 @@ def client_portal_page(doc: dict) -> tuple:
                         # 6. Terms & Notes with Sign-off (matching sample invoice)
                         Div(
                             P("TERMS & NOTES", cls="small fw-bold text-dark text-uppercase letter-spacing-1 mb-2", style="font-size: 0.75rem;"),
-                            Ul(
-                                Li(Small("This is an official project document based on the specifications above.", cls="text-secondary"), cls="mb-1"),
-                                (Li(Small("70% commitment deposit required before fabric procurement and tailoring commences; balance due upon delivery/installation.", cls="text-secondary"), cls="mb-1") if kind != "receipt" else Li(Small("Payment received with thanks! Official receipt acknowledges fulfillment.", cls="text-secondary"), cls="mb-1")),
-                                Li(Small("Official Account: Guaranty Trust Bank (GTBank) • 08026022672 • SJ Interior Deco and Beddings", cls="text-secondary fw-semibold"), cls="mb-1"),
-                                Li(Small("This document is valid for 14 calendar days from the date issued above.", cls="text-secondary")),
-                                cls="ps-3 mb-3",
-                            ),
+                            P(terms or (f"Payment acknowledged via {payment_method}." if kind == "receipt" else "No additional terms specified."), cls="small text-secondary mb-3", style="white-space: pre-line;"),
                             P("Thank you for reaching out to SJ Interiors.", cls="fw-bold text-dark small mb-0"),
                             cls="mb-4",
                         ),
@@ -1043,11 +1030,11 @@ def client_portal_page(doc: dict) -> tuple:
                                 Col(
                                     Small("SJ Interior Deco and Beddings · Limca Junction Shopping Complex, Along Asa Dam Road, Ilorin, Kwara State · RC 9711335", cls="text-muted d-block"),
                                     Small("contact@sjinteriors.com · +234 802 602 2672 · +234 911 507 6282", cls="text-muted d-block"),
-                                    lg=9, cols=12,
+                                    lg=9, span=12,
                                 ),
                                 Col(
                                     Small("Page 1 of 1", cls="text-muted text-start text-lg-end d-block fw-semibold"),
-                                    lg=3, cols=12,
+                                    lg=3, span=12,
                                 ),
                                 cls="align-items-center g-2",
                             ),

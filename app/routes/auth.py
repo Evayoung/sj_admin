@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+from collections import defaultdict, deque
+from threading import Lock
 from typing import Any
 from urllib.parse import unquote
 
@@ -11,6 +13,7 @@ from starlette.responses import RedirectResponse
 from app.infrastructure.audit_repository import log_activity
 from app.infrastructure.auth_repository import (
     create_password_reset_token,
+    revoke_password_reset_token,
     reset_password_with_token,
     verify_login,
     verify_reset_token,
@@ -24,6 +27,10 @@ from app.presentation.pages.auth import (
 
 
 SESSION_TTL = 8 * 3600  # 8 hours
+_LOGIN_FAILURES: dict[str, deque[float]] = defaultdict(deque)
+_LOGIN_FAILURES_LOCK = Lock()
+_LOGIN_WINDOW_SECONDS = 15 * 60
+_LOGIN_MAX_FAILURES = 5
 
 
 def register_auth_routes(app: Any) -> None:
@@ -37,6 +44,18 @@ def register_auth_routes(app: Any) -> None:
             return "/"
         return clean
 
+    def _login_key(req) -> str:
+        client = getattr(req, "client", None)
+        return getattr(client, "host", "unknown") or "unknown"
+
+    def _login_is_limited(key: str) -> bool:
+        now = time.time()
+        with _LOGIN_FAILURES_LOCK:
+            failures = _LOGIN_FAILURES[key]
+            while failures and now - failures[0] > _LOGIN_WINDOW_SECONDS:
+                failures.popleft()
+            return len(failures) >= _LOGIN_MAX_FAILURES
+
     @app.get("/login")
     def login_page(req, session, next_path: str = "/"):
         if session.get("admin_authenticated"):
@@ -46,8 +65,13 @@ def register_auth_routes(app: Any) -> None:
     @app.post("/login")
     def login_submit(req, session, username: str, password: str, next_path: str = "/"):
         safe_path = _safe_next_path(next_path)
+        throttle_key = _login_key(req)
+        if _login_is_limited(throttle_key):
+            return render_login(error="Too many sign-in attempts. Wait 15 minutes and try again.", next_path=safe_path)
         user = verify_login(username, password)
         if not user:
+            with _LOGIN_FAILURES_LOCK:
+                _LOGIN_FAILURES[throttle_key].append(time.time())
             log_activity(
                 req,
                 session=None,
@@ -58,6 +82,9 @@ def register_auth_routes(app: Any) -> None:
                 actor_override={"name": "Unknown Visitor", "email": username, "id": "unknown"},
             )
             return render_login(error="Invalid email, username, or password.", next_path=safe_path)
+
+        with _LOGIN_FAILURES_LOCK:
+            _LOGIN_FAILURES.pop(throttle_key, None)
 
         # Record rich sister session data
         session["admin_authenticated"] = True
@@ -118,7 +145,7 @@ def register_auth_routes(app: Any) -> None:
                 details=f"Password recovery requested for unauthorized email '{clean_email}'",
                 actor_override={"name": "Unknown Visitor", "email": clean_email, "id": "unknown"},
             )
-            return render_forgot_password(error=msg)
+            return render_forgot_password(success="If an active administrator account matches that address, recovery instructions will be sent.")
 
         # Build full reset URL using public site URL or request host
         try:
@@ -152,12 +179,8 @@ def register_auth_routes(app: Any) -> None:
             )
             return render_forgot_password(success=success_msg)
         else:
-            # SMTP not configured or failed — show the link on-screen as fallback
-            success_msg = (
-                f"Recovery token generated. Email delivery is not yet configured ({email_msg}). "
-                "Use the link below to reset your password:"
-            )
-            return render_forgot_password(success=success_msg, reset_link=f"/reset-password?token={token}")
+            revoke_password_reset_token(token)
+            return render_forgot_password(error="Recovery email could not be sent. Ask an administrator to configure email delivery and request a new link.")
 
 
     @app.get("/reset-password")
@@ -171,8 +194,8 @@ def register_auth_routes(app: Any) -> None:
     def reset_password_post(req, session, token: str, new_password: str, confirm_password: str):
         if new_password != confirm_password:
             return render_reset_password(token=token, error="Passwords do not match. Please re-enter both.")
-        if len(new_password) < 8:
-            return render_reset_password(token=token, error="Password must be at least 8 characters long.")
+        if len(new_password) < 12:
+            return render_reset_password(token=token, error="Password must be at least 12 characters long.")
 
         user = verify_reset_token(token)
         if not user:

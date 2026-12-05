@@ -13,6 +13,7 @@ from fasthtml.common import (
 from faststrap import Badge, Card, Col, Icon, Row
 
 from app.infrastructure.auth_repository import get_admin_users
+from app.presentation.storefront_copy_fields import STOREFRONT_COPY_FIELDS
 
 
 def settings_page(config: dict, active_tab: str = "general") -> list:
@@ -20,6 +21,10 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
     hero_slides = config.get("hero_slides", []) or []
     testimonials = config.get("testimonials", []) or []
     transformations = config.get("transformations", []) or []
+    lookbook_items = config.get("lookbook_items", []) or []
+    value_points = config.get("value_points", []) or []
+    wholesale_benefits = config.get("wholesale_benefits", []) or []
+    socials = config.get("socials", []) or []
 
     if isinstance(hero_slides, str):
         try: hero_slides = json.loads(hero_slides)
@@ -30,6 +35,18 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
     if isinstance(transformations, str):
         try: transformations = json.loads(transformations)
         except Exception: transformations = []
+
+    for variable_name in ("lookbook_items", "value_points", "wholesale_benefits", "socials"):
+        value = locals()[variable_name]
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except Exception:
+                value = []
+        if variable_name == "lookbook_items": lookbook_items = value if isinstance(value, list) else []
+        elif variable_name == "value_points": value_points = value if isinstance(value, list) else []
+        elif variable_name == "wholesale_benefits": wholesale_benefits = value if isinstance(value, list) else []
+        else: socials = value if isinstance(value, list) else []
 
     # CSS: tab scrollbar strictly INSIDE the card; page never gets a horizontal scrollbar
     _settings_tab_css = Style("""
@@ -132,6 +149,8 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
                 Ul(
                     Li(A(Icon("building", cls="me-2 text-primary"), "Brand & Contact", href="#tab-general", cls="settings-nav-tab active", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
                     Li(A(Icon("images", cls="me-2 text-secondary"), "Hero Slides", href="#tab-hero", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
+                    Li(A(Icon("pencil-square", cls="me-2 text-info"), "About & Lookbook", href="#tab-editorial", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
+                    Li(A(Icon("type", cls="me-2 text-primary"), "Storefront Copy", href="#tab-storefront-copy", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
                     Li(A(Icon("star-fill", cls="me-2 text-warning"), "Testimonials", href="#tab-testimonials", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
                     Li(A(Icon("magic", cls="me-2 text-primary"), "Transformations", href="#tab-transformations", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
                     Li(A(Icon("envelope-fill", cls="me-2 text-danger"), "Notifications", href="#tab-notifications", cls="settings-nav-tab", **{"data-bs-toggle": "tab"}), cls="flex-shrink-0"),
@@ -286,6 +305,80 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
     )
 
     # ── Tab 3: Testimonials ──────────────────────────────────────────────────
+    value_point_rows = [
+        Div(Input(type="text", name="value_title[]", value=item.get("title", ""), placeholder="Value heading", cls="form-control mb-2"),
+            Textarea(item.get("copy", ""), name="value_copy[]", rows="2", placeholder="Short description", cls="form-control mb-2"),
+            Button(Icon("trash"), type="button", cls="btn btn-outline-danger btn-sm", onclick="this.closest('.editor-row').remove();"),
+            cls="editor-row border rounded p-3 mb-2")
+        for item in value_points if isinstance(item, dict)
+    ]
+    benefit_rows = [
+        Div(Input(type="text", name="benefit[]", value=item, cls="form-control"),
+            Button(Icon("trash"), type="button", cls="btn btn-outline-danger btn-sm", onclick="this.closest('.editor-row').remove();"),
+            cls="editor-row d-flex gap-2 mb-2") for item in wholesale_benefits
+    ]
+    lookbook_rows = [
+        Div(Input(type="text", name="lookbook_title[]", value=item.get("title", ""), placeholder="Title", cls="form-control mb-2"),
+            Input(type="url", name="lookbook_image[]", value=item.get("image_url") or item.get("image", ""), placeholder="Image URL", cls="form-control mb-2"),
+            Input(type="text", name="lookbook_alt[]", value=item.get("alt", ""), placeholder="Image description", cls="form-control mb-2"),
+            Button(Icon("trash"), type="button", cls="btn btn-outline-danger btn-sm", onclick="this.closest('.editor-row').remove();"),
+            cls="editor-row border rounded p-3 mb-2") for item in lookbook_items if isinstance(item, dict)
+    ]
+    social_rows = [
+        Div(Input(type="text", name="social_label[]", value=item.get("label", ""), placeholder="Platform", cls="form-control mb-2"),
+            Input(type="text", name="social_handle[]", value=item.get("handle", ""), placeholder="Display name", cls="form-control mb-2"),
+            Input(type="text", name="social_icon[]", value=item.get("icon", "link"), placeholder="Icon", cls="form-control mb-2"),
+            Input(type="url", name="social_href[]", value=item.get("href", ""), placeholder="Profile URL", cls="form-control mb-2"),
+            Button(Icon("trash"), type="button", cls="btn btn-outline-danger btn-sm", onclick="this.closest('.editor-row').remove();"),
+            cls="editor-row border rounded p-3 mb-2") for item in socials if isinstance(item, dict)
+    ]
+    about_title = config.get("about_title") or ""
+    about_subtitle = config.get("about_subtitle") or ""
+    about_copy = config.get("about_copy") or ""
+    about_support = config.get("about_support") or ""
+    about_image = config.get("about_image_url") or ""
+    contact_support_items = config.get("contact_support_items") or []
+    if isinstance(contact_support_items, str):
+        try: contact_support_items = json.loads(contact_support_items)
+        except Exception: contact_support_items = []
+    if not isinstance(contact_support_items, list): contact_support_items = []
+
+    tab_editorial = Div(
+        Card(
+            H3("About page and lookbook", cls="h5 fw-bold mb-3"),
+            P("Manage the public about copy, value cards, wholesale benefits, and lookbook images.", cls="small text-muted"),
+            Form(
+                Div(id="editorial-result"),
+                _field("about_title", "About page title", about_title),
+                _field("about_subtitle", "About subtitle", about_subtitle),
+                Label("About story", cls="form-label small fw-bold"), Textarea(about_copy, name="about_copy", rows="4", cls="form-control mb-3"),
+                Label("Supporting copy", cls="form-label small fw-bold"), Textarea(about_support, name="about_support", rows="3", cls="form-control mb-3"),
+                _field("about_image_url", "About image URL", about_image),
+                H4("Contact page content", cls="h6 fw-bold mt-4"),
+                P("These fields appear on the public contact page. Leave optional image fields blank if unused.", cls="small text-muted"),
+                _field("contact_title", "Contact page title", config.get("contact_title") or ""),
+                Label("Contact page introduction", cls="form-label small fw-bold"), Textarea(config.get("contact_copy") or "", name="contact_copy", rows="3", cls="form-control mb-3"),
+                _field("contact_support_title", "Support section title", config.get("contact_support_title") or ""),
+                Label("Support points (one per line)", cls="form-label small fw-bold"), Textarea("\n".join(str(item) for item in contact_support_items), name="contact_support_items", rows="4", cls="form-control mb-3"),
+                _field("contact_image_url", "Contact image URL", config.get("contact_image_url") or ""),
+                _field("contact_image_alt", "Contact image alt text", config.get("contact_image_alt") or ""),
+                _field("contact_form_eyebrow", "Contact form eyebrow", config.get("contact_form_eyebrow") or ""),
+                _field("contact_form_title", "Contact form title", config.get("contact_form_title") or ""),
+                Label("Contact form introduction", cls="form-label small fw-bold"), Textarea(config.get("contact_form_copy") or "", name="contact_form_copy", rows="3", cls="form-control mb-3"),
+                H4("Social profiles", cls="h6 fw-bold mt-3"), Div(*social_rows, id="social-rows"),
+                Button("Add social profile", type="button", cls="btn btn-outline-secondary btn-sm mb-3", onclick="document.getElementById('social-rows').insertAdjacentHTML('beforeend', `<div class='editor-row border rounded p-3 mb-2'><input name='social_label[]' class='form-control mb-2' placeholder='Platform'><input name='social_handle[]' class='form-control mb-2' placeholder='Display name'><input name='social_icon[]' class='form-control mb-2' placeholder='Icon'><input type='url' name='social_href[]' class='form-control mb-2' placeholder='Profile URL'><button type='button' class='btn btn-outline-danger btn-sm' onclick='this.closest(\".editor-row\").remove()'>Remove</button></div>`);"),
+                H4("Value points", cls="h6 fw-bold mt-4"), Div(*value_point_rows, id="value-points-rows"),
+                Button("Add value point", type="button", cls="btn btn-outline-secondary btn-sm mb-3", onclick="document.getElementById('value-points-rows').insertAdjacentHTML('beforeend', `<div class='editor-row border rounded p-3 mb-2'><input name='value_title[]' class='form-control mb-2' placeholder='Value heading'><textarea name='value_copy[]' class='form-control mb-2' placeholder='Short description'></textarea><button type='button' class='btn btn-outline-danger btn-sm' onclick='this.closest(\".editor-row\").remove()'>Remove</button></div>`);"),
+                H4("Wholesale benefits", cls="h6 fw-bold mt-3"), Div(*benefit_rows, id="benefit-rows"),
+                Button("Add benefit", type="button", cls="btn btn-outline-secondary btn-sm mb-3", onclick="document.getElementById('benefit-rows').insertAdjacentHTML('beforeend', `<div class='editor-row d-flex gap-2 mb-2'><input name='benefit[]' class='form-control'><button type='button' class='btn btn-outline-danger btn-sm' onclick='this.closest(\".editor-row\").remove()'>Remove</button></div>`);"),
+                H4("Lookbook images", cls="h6 fw-bold mt-3"), Div(*lookbook_rows, id="lookbook-rows"),
+                Button("Add lookbook image", type="button", cls="btn btn-outline-secondary btn-sm mb-3", onclick="document.getElementById('lookbook-rows').insertAdjacentHTML('beforeend', `<div class='editor-row border rounded p-3 mb-2'><input name='lookbook_title[]' class='form-control mb-2' placeholder='Title'><input type='url' name='lookbook_image[]' class='form-control mb-2' placeholder='Image URL'><input name='lookbook_alt[]' class='form-control mb-2' placeholder='Image description'><button type='button' class='btn btn-outline-danger btn-sm' onclick='this.closest(\".editor-row\").remove()'>Remove</button></div>`);"),
+                Button("Save About & Lookbook", type="submit", cls="btn btn-primary", hx_post="/settings/editorial/save", hx_include="closest form", hx_target="#editorial-result", hx_swap="innerHTML"),
+                method="post",
+            ), cls="p-4 border-0 shadow-sm"),
+        id="tab-editorial", cls="tab-pane fade",
+    )
+
     test_inputs = []
     for idx, t in enumerate(testimonials):
         name = t.get("name", "") if isinstance(t, dict) else ""
@@ -594,7 +687,7 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
                             ),
                             Div(
                                 Label("Change Password (leave blank to keep current)", cls="form-label small fw-bold"),
-                                Input(type="password", name="new_password", placeholder="Enter new password (min 8 chars)", minlength="8", cls="form-control form-control-sm mb-3"),
+                                Input(type="password", name="new_password", placeholder="Enter new password (min 12 chars)", minlength="12", cls="form-control form-control-sm mb-3"),
                             ),
                             Div(
                                 Small(f"Last Login: {last_login[:19].replace('T', ' ')}", cls="text-muted d-block mb-3"),
@@ -640,9 +733,39 @@ def settings_page(config: dict, active_tab: str = "general") -> list:
         id="tab-sisters", cls="tab-pane fade",
     )
 
+    storefront_copy = config.get("storefront_copy") or {}
+    if isinstance(storefront_copy, str):
+        try: storefront_copy = json.loads(storefront_copy)
+        except Exception: storefront_copy = {}
+    storefront_copy = storefront_copy if isinstance(storefront_copy, dict) else {}
+    copy_fields = []
+    for key, label in STOREFRONT_COPY_FIELDS.items():
+        value = storefront_copy.get(key, "")
+        copy_fields.append(Div(Label(label, fr=f"copy-{key}", cls="form-label small fw-bold"),
+                               Textarea(str(value or ""), name=key, id=f"copy-{key}", rows="2", cls="form-control mb-3")))
+    steps = storefront_copy.get("service_steps") or []
+    if isinstance(steps, list):
+        steps_json = json.dumps(steps, ensure_ascii=False, indent=2)
+    else:
+        steps_json = "[]"
+    copy_fields.append(Div(Label("Service steps (JSON array of number, title, description)", fr="copy-service-steps", cls="form-label small fw-bold"),
+                           Textarea(steps_json, name="service_steps", id="copy-service-steps", rows="10", cls="form-control mb-3")))
+    tab_storefront_copy = Div(
+        Card(H3("Public storefront copy", cls="h5 fw-bold mb-2"),
+             P("Edit the text shown on the home, shop, and services pages. Empty fields leave that copy blank. Service steps must be valid JSON.", cls="small text-muted"),
+             Form(Div(id="storefront-copy-result"), *copy_fields,
+                  Button("Save storefront copy", type="submit", cls="btn btn-primary", hx_post="/settings/storefront-copy/save",
+                         hx_include="closest form", hx_target="#storefront-copy-result", hx_swap="innerHTML", hx_disabled_elt="this"),
+                  action="/settings/storefront-copy/save", method="post"),
+             cls="p-4 border-0 shadow-sm"),
+        id="tab-storefront-copy", cls="tab-pane fade",
+    )
+
     tab_content = Div(
         tab_general,
         tab_hero,
+        tab_editorial,
+        tab_storefront_copy,
         tab_testimonials,
         tab_transformations,
         tab_notifications,

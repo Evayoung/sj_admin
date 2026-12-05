@@ -3,9 +3,23 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from fasthtml.common import Div, Form, H3, H5, Input, Label, Option, P, Select, Small, Span, Textarea, A
 from faststrap import Alert, Badge, Button, Card, Icon
+
+
+def whatsapp_link(phone: str, message: str) -> str:
+    """Build a WhatsApp link from a local or international Nigerian number."""
+    raw = str(phone or "").strip()
+    digits = "".join(character for character in raw if character.isdigit())
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = "234" + digits[1:]
+    elif len(digits) == 13 and digits.startswith("234"):
+        pass
+    else:
+        return ""
+    return f"https://wa.me/{digits}?text={quote(message)}"
 
 
 def oob_alert(message: str, variant: str = "success", target: str = "save-result") -> Div:

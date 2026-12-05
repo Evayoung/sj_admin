@@ -15,7 +15,9 @@ Adopts corporate Nigerian proforma/invoice design standard:
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -127,7 +129,8 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     kind = (doc.get("kind") or "quotation").lower()
     is_receipt = kind == "receipt"
     doc_num = doc.get("document_number") or "SJ-DOC-2026-001"
-    output_path = OUTPUT_DIR / f"{doc_num}.pdf"
+    safe_doc_num = re.sub(r"[^A-Za-z0-9._-]", "_", str(doc_num)).strip("._") or "document"
+    output_path = OUTPUT_DIR / f"{safe_doc_num}.pdf"
 
     primary_color = GREEN if is_receipt else PLUM
     tint_bg = GREEN_LIGHT if is_receipt else PLUM_LIGHT
@@ -195,11 +198,11 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     story.append(Spacer(1, 4 * mm))
 
     # 2. Two-Column Metadata Block (BILLED TO & SERVICE REQUESTED)
-    cust_name = doc.get("customer_name") or "Valued Client"
-    cust_phone = doc.get("customer_phone") or "N/A"
-    cust_email = doc.get("customer_email") or "client@example.com"
-    project_title = doc.get("title") or "Window Dressing & Full Interior Furnishing"
-    validity_note = "Valid for 14 days from date issued" if not is_receipt else f"Payment acknowledged via {doc.get('payment_method', 'Bank Transfer')}"
+    cust_name = escape(str(doc.get("customer_name") or "Valued Client"))
+    cust_phone = escape(str(doc.get("customer_phone") or ""))
+    cust_email = escape(str(doc.get("customer_email") or ""))
+    project_title = escape(str(doc.get("title") or "Interior furnishing"))
+    validity_note = escape(str(doc.get("terms") or (f"Payment received via {doc.get('payment_method', 'Bank Transfer')}" if is_receipt else "")))
 
     meta_data = [
         [
@@ -252,7 +255,7 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     grand_total = 0.0
     for grp_name, items in groups.items():
         table_data.append([
-            Paragraph(grp_name.upper(), styles["group_hdr"]),
+            Paragraph(escape(str(grp_name.upper())), styles["group_hdr"]),
             Paragraph("", styles["group_hdr"]),
             Paragraph("", styles["group_hdr"]),
         ])
@@ -264,12 +267,12 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
             line_tot = qty * price
             grand_total += line_tot
 
-            details_p = [Paragraph(desc, styles["item_desc"])]
+            details_p = [Paragraph(escape(str(desc)), styles["item_desc"])]
             if spec:
-                details_p.append(Paragraph(spec, styles["item_spec"]))
+                details_p.append(Paragraph(escape(str(spec)), styles["item_spec"]))
 
             table_data.append([
-                Paragraph(desc, styles["item_desc"]),
+                Paragraph(escape(str(desc)), styles["item_desc"]),
                 details_p,
                 Paragraph(_money(line_tot), styles["item_right"]),
             ])
@@ -322,7 +325,7 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     story.append(Spacer(1, 4 * mm))
 
     # 5. Project Description Box (matching sample PDF)
-    notes_text = doc.get("notes") or project_title
+    notes_text = escape(str(doc.get("notes") or "")).replace("\n", "<br/>") or "No additional project notes."
     desc_data = [
         [Paragraph("PROJECT DESCRIPTION", styles["section_head"])],
         [Paragraph(notes_text, styles["desc_box"])],
@@ -341,17 +344,14 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     story.append(desc_table)
     story.append(Spacer(1, 4 * mm))
 
-    # 6. Terms & Notes with Sign-off (matching sample PDF)
-    terms_elements = [
-        Paragraph("TERMS & NOTES", styles["section_head"]),
-        Paragraph("• This is an official project estimate based on the enquiry and specifications selected above.", styles["terms_bullet"]),
-        Paragraph("• 70% commitment deposit required before fabric procurement and tailoring commences; balance due upon delivery.", styles["terms_bullet"]) if not is_receipt else Paragraph("• Payment received with thanks! Official receipt acknowledges fulfillment.", styles["terms_bullet"]),
-        Paragraph("• Official Account: <b>Guaranty Trust Bank (GTBank) • 08026022672 • SJ Interior Deco and Beddings</b>", styles["terms_bullet"]),
-        Paragraph("• This document is valid for 14 calendar days from the date issued above.", styles["terms_bullet"]),
-        Spacer(1, 2 * mm),
-        Paragraph("<b>Thank you for reaching out to SJ Interiors.</b>", styles["closing"]),
-    ]
-    story.append(KeepTogether(terms_elements))
+    # Render the exact terms saved with this document. Avoid fixed bank details
+    # or deposit terms that may not apply to this customer agreement.
+    terms_text = escape(str(doc.get("terms") or "")).replace("\n", "<br/>")
+    terms_elements = [Paragraph("TERMS & NOTES", styles["section_head"])]
+    if terms_text:
+        terms_elements.append(Paragraph(terms_text, styles["terms_bullet"]))
+    terms_elements.extend([Spacer(1, 2 * mm), Paragraph("<b>Thank you for choosing SJ Interiors.</b>", styles["closing"])])
+    story.extend(terms_elements)
 
     # Build PDF
     watermark_label = _watermark_text(kind, doc.get("status", "sent"))

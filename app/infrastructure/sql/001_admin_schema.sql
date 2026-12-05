@@ -76,6 +76,8 @@ create table if not exists products (
     category_slug text references categories(slug) on update cascade on delete set null,
     description text,
     price text,
+    price_amount numeric(12,2) check (price_amount is null or price_amount >= 0),
+    currency text not null default 'NGN' check (currency ~ '^[A-Z]{3}$'),
     highlight text,
     image_url text,
     images jsonb default '[]'::jsonb,
@@ -96,6 +98,8 @@ create table if not exists services (
     icon text,
     image_url text,
     sort_order int default 0,
+    items jsonb not null default '[]'::jsonb,
+    intake_config jsonb not null default '{}'::jsonb,
     is_active boolean default true,
     created_at timestamptz default now(),
     updated_at timestamptz default now()
@@ -158,6 +162,8 @@ create table if not exists documents (
     related_invoice_id uuid references documents(id) on delete set null,
     payment_claimed boolean default false,
     access_token text unique default gen_random_uuid()::text,
+    access_token_expires_at timestamptz default (now() + interval '30 days'),
+    access_token_revoked_at timestamptz,
     view_count int default 0,
     viewed_at timestamptz,
     client_decision text,
@@ -167,6 +173,9 @@ create table if not exists documents (
     created_at timestamptz default now(),
     updated_at timestamptz default now()
 );
+
+alter table documents add column if not exists access_token_expires_at timestamptz;
+alter table documents add column if not exists access_token_revoked_at timestamptz;
 
 -- Document Line Items (Categorized with Specifications)
 create table if not exists document_items (
@@ -193,6 +202,13 @@ create table if not exists admin_users (
     updated_at timestamptz default now()
 );
 
+alter table admin_users add column if not exists email text;
+alter table admin_users add column if not exists last_login_at timestamptz;
+alter table admin_users add column if not exists reset_token_hash text;
+alter table admin_users add column if not exists reset_token_expires_at timestamptz;
+create unique index if not exists idx_admin_users_email_lower on admin_users(lower(email)) where email is not null;
+create unique index if not exists idx_admin_users_reset_token_hash on admin_users(reset_token_hash) where reset_token_hash is not null;
+
 -- ────────────────────────────────────────────────────────────────────────────
 -- 3. INDEXES FOR PERFORMANCE
 -- ────────────────────────────────────────────────────────────────────────────
@@ -204,7 +220,11 @@ create index if not exists idx_products_category on products(category_slug);
 create index if not exists idx_products_slug on products(slug);
 create index if not exists idx_products_featured on products(is_featured) where is_active = true;
 create index if not exists idx_products_active on products(is_active);
+create index if not exists idx_products_price_amount on products(price_amount) where is_active = true;
+create index if not exists idx_categories_active_sort on categories(sort_order, slug) where is_active = true;
+create index if not exists idx_products_active_sort on products(is_featured desc, name) where is_active = true;
 create index if not exists idx_services_active on services(is_active) where is_active = true;
+create index if not exists idx_services_active_sort on services(sort_order, slug) where is_active = true;
 create index if not exists idx_inquiries_status on inquiries(status);
 create index if not exists idx_orders_number on orders(order_number);
 create index if not exists idx_orders_status on orders(status);

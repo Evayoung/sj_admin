@@ -173,7 +173,7 @@ def reset_password_page(token: str, error: str = "", user_name: str = "") -> tup
                     Form(
                         Input(type="hidden", name="token", value=token),
                         Div(
-                            Label("New Password (min 8 characters)", fr="new-password", cls="form-label small fw-semibold"),
+                            Label("New Password (min 12 characters)", fr="new-password", cls="form-label small fw-semibold"),
                             Input(
                                 type="password",
                                 name="new_password",
@@ -182,7 +182,7 @@ def reset_password_page(token: str, error: str = "", user_name: str = "") -> tup
                                 minlength="8",
                                 autofocus=True,
                                 cls="form-control",
-                                placeholder="Enter at least 8 characters",
+                                placeholder="Enter at least 12 characters",
                             ),
                             cls="mb-3",
                         ),

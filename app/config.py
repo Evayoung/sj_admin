@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,18 +21,22 @@ if _vercel_val not in ("1", "true"):
     # Re-read after loading .env
     _vercel_val = os.getenv("VERCEL", "").strip().lower()
 
+_configured_secret_key = os.getenv("SJ_ADMIN_SECRET_KEY", "").strip()
+if _vercel_val in ("1", "true") and not _configured_secret_key:
+    raise RuntimeError("SJ_ADMIN_SECRET_KEY must be configured for Vercel deployments.")
+
 
 @dataclass(frozen=True)
 class Settings:
-    secret_key: str = os.getenv("SJ_ADMIN_SECRET_KEY", "sj-admin-dev-secret-key-change-in-production")
+    secret_key: str = _configured_secret_key or secrets.token_urlsafe(48)
     session_cookie: str = "sj_admin_session"
     use_cdn: bool = _vercel_val in ("1", "true")
     port: int = int(os.getenv("PORT", "5063"))
     supabase_url: str = os.getenv("SUPABASE_URL", "")
     supabase_service_key: str = os.getenv("SUPABASE_SERVICE_KEY", "")
-    admin_username: str = os.getenv("SJ_ADMIN_USERNAME", "admin")
-    admin_password: str = os.getenv("SJ_ADMIN_PASSWORD", "admin123")
-    public_site_url: str = os.getenv("PUBLIC_SITE_URL", "http://localhost:5057")
+    admin_username: str = os.getenv("SJ_ADMIN_USERNAME", "")
+    admin_password: str = os.getenv("SJ_ADMIN_PASSWORD", "")
+    public_site_url: str = os.getenv("PUBLIC_SITE_URL", "http://localhost:5058")
     # Store contact defaults (overridable from Admin Settings)
     whatsapp_number: str = os.getenv("WHATSAPP_NUMBER", "2348026022672")
     phone_number: str = os.getenv("PHONE_NUMBER", "+234 (911) 507-6282")

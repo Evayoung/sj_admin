@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fasthtml.common import Div
@@ -40,13 +41,15 @@ def register_media_routes(app: Any) -> None:
 
         try:
             from app.infrastructure.audit_repository import log_activity
-            content = file.file.read()
-            url = upload_media(file.filename, content, file.content_type or "image/jpeg")
+            content = file.file.read(8 * 1024 * 1024 + 1)
+            url = upload_media(file.filename, content, "")
             if url:
                 log_activity(req, session, "UPLOAD_MEDIA", "media", str(file.filename), f"Uploaded media file '{file.filename}'")
                 return oob_alert("File uploaded successfully to storage!", variant="success", target="media-upload-result"), toast_fragment(f"Uploaded '{file.filename}' to storage!", variant="success")
-        except Exception as e:
-            print(f"Error uploading media: {e}")
+        except ValueError as e:
+            return oob_alert(str(e), variant="danger", target="media-upload-result"), toast_fragment("Image was not uploaded.", variant="danger")
+        except Exception:
+            return oob_alert("Upload failed. Check storage access and try again.", variant="danger", target="media-upload-result"), toast_fragment("Upload failed.", variant="danger")
 
         return oob_alert("Upload failed. Please check connection.", variant="danger", target="media-upload-result"), toast_fragment("Upload failed. Please check storage connection.", variant="danger")
 
@@ -55,6 +58,8 @@ def register_media_routes(app: Any) -> None:
         """HTMX: delete a media file — returns empty HTML so card is removed via outerHTML swap."""
         if not file_name:
             return JSONResponse({"error": "Missing file_name"}, status_code=400)
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", file_name) or file_name in {".", ".."}:
+            return JSONResponse({"error": "Invalid media filename"}, status_code=400)
         from app.infrastructure.audit_repository import log_activity
         success = delete_media(file_name)
         if success:

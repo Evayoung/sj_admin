@@ -134,13 +134,19 @@ def product_editor_fragment(product: dict | None, categories: list) -> Card:
     name = product.get("name", "") if product else ""
     slug = product.get("slug", "") if product else ""
     category_slug = product.get("category_slug", "") if product else ""
-    price = product.get("price", "") if product else ""
+    price_amount = product.get("price_amount", "") if product else ""
+    currency = product.get("currency", "NGN") if product else "NGN"
+    if product and not price_amount and product.get("price"):
+        import re
+        match = re.search(r"[0-9][0-9,]*(?:\.[0-9]+)?", str(product["price"]))
+        price_amount = match.group(0).replace(",", "") if match else ""
     description = product.get("description", "") if product else ""
     highlight = product.get("highlight", "") if product else ""
     image_url = product.get("image_url", "") if product else ""
     stock_status = product.get("stock_status", "in_stock") if product else "in_stock"
     is_featured = product.get("is_featured", False) if product else False
     is_active = product.get("is_active", True) if product else True
+    sort_order = product.get("sort_order", 0) if product else 0
 
     category_options = [Option("Select category", value="", selected=not category_slug)]
     for cat in categories:
@@ -196,15 +202,27 @@ def product_editor_fragment(product: dict | None, categories: list) -> Card:
             ),
             Row(
                 Div(
-                    Label("Price", fr="prod-price", cls="form-label fw-semibold small"),
-                    Input(type="text", name="price", id="prod-price", value=price,
-                          cls="form-control", placeholder="e.g. NGN 24,500"),
-                    cls="col-12 col-md-6 mb-3",
+                    Label("Price amount", fr="prod-price", cls="form-label fw-semibold small"),
+                    Input(type="number", name="price_amount", id="prod-price", value=price_amount,
+                          cls="form-control", placeholder="e.g. 24500", min="0", step="0.01"),
+                    cls="col-12 col-md-4 mb-3",
+                ),
+                Div(
+                    Label("Currency code", fr="prod-currency", cls="form-label fw-semibold small"),
+                    Input(type="text", name="currency", id="prod-currency", value=currency, maxlength="3", pattern="[A-Za-z]{3}", required=True, cls="form-control", placeholder="NGN"),
+                    cls="col-12 col-md-2 mb-3",
                 ),
                 Div(
                     Label("Highlight / Badge", fr="prod-highlight", cls="form-label fw-semibold small"),
                     Input(type="text", name="highlight", id="prod-highlight", value=highlight,
                           cls="form-control", placeholder="e.g. Best Seller, New Arrival, Wholesale ready"),
+                    cls="col-12 col-md-6 mb-3",
+                ),
+            ),
+            Row(
+                Div(
+                    Label("Display Order", fr="prod-sort", cls="form-label fw-semibold small"),
+                    Input(type="number", name="sort_order", id="prod-sort", value=str(sort_order), min="0", step="1", cls="form-control"),
                     cls="col-12 col-md-6 mb-3",
                 ),
             ),

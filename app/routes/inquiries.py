@@ -36,7 +36,7 @@ def register_inquiry_routes(app: Any) -> None:
     @app.post("/inquiries/status")
     def inquiry_status_update(id: str = "", status: str = "", notes: str = ""):
         """HTMX: update inquiry status."""
-        if not id or not status:
+        if not id or status not in {"new", "contacted", "ordered", "closed"}:
             return oob_alert("Missing parameters.", variant="danger", target="inquiry-detail-result"), toast_fragment("Missing parameters.", variant="danger")
         result = update_inquiry_status(id, status, notes)
         if result:

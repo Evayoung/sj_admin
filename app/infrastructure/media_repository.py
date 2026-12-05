@@ -3,12 +3,31 @@
 from __future__ import annotations
 
 import os
+import uuid
 from typing import Any
 
 from app.infrastructure.supabase_client import get_service_client, has_supabase
 
 
 BUCKET_NAME = "admin-media"
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def _image_format(file_content: bytes) -> tuple[str, str]:
+    """Validate image signatures and return a generated safe extension and MIME."""
+    if not file_content:
+        raise ValueError("The selected file is empty.")
+    if len(file_content) > MAX_IMAGE_BYTES:
+        raise ValueError("Images must be 8 MB or smaller.")
+    if file_content.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if file_content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if file_content.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif", "image/gif"
+    if len(file_content) >= 12 and file_content[:4] == b"RIFF" and file_content[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    raise ValueError("Use a valid JPEG, PNG, GIF, or WebP image. SVG files are not accepted.")
 
 
 def list_media_files() -> list[dict]:
@@ -36,6 +55,8 @@ def list_media_files() -> list[dict]:
 
 def upload_media(file_name: str, file_content: bytes, content_type: str = "image/jpeg") -> str | None:
     """Upload a file to the admin-media bucket. Returns public URL."""
+    extension, verified_content_type = _image_format(file_content)
+    object_name = f"{uuid.uuid4().hex}{extension}"
     if not has_supabase():
         return None
     client = get_service_client()
@@ -43,13 +64,13 @@ def upload_media(file_name: str, file_content: bytes, content_type: str = "image
         return None
     try:
         result = client.storage.from_(BUCKET_NAME).upload(
-            path=file_name,
+            path=object_name,
             file=file_content,
-            file_options={"content-type": content_type},
+            file_options={"content-type": verified_content_type, "upsert": "false"},
         )
         if result:
             # Get public URL
-            public_url = client.storage.from_(BUCKET_NAME).get_public_url(file_name)
+            public_url = client.storage.from_(BUCKET_NAME).get_public_url(object_name)
             return public_url
     except Exception as e:
         print(f"Error uploading media: {e}")

@@ -8,7 +8,7 @@ from typing import Any
 from fasthtml.common import A, Div, Form, H3, H5, Input, Option, P, Select, Small, Span, Textarea
 from faststrap import Badge, Button, Card, Col, Container, Icon, Row
 
-from app.presentation.page_helpers import empty_state, filter_pill
+from app.presentation.page_helpers import empty_state, filter_pill, whatsapp_link
 
 
 def _format_date(date_str: str) -> str:
@@ -113,7 +113,8 @@ def inquiry_detail_fragment(inquiry: dict | None) -> Card:
     status = inquiry.get("status", "new")
     source = inquiry.get("source", "")
     services = inquiry.get("selected_services", []) or []
-    customer_phone = (inquiry.get("phone", "") or "").replace("+", "").replace(" ", "").replace("-", "")
+    customer_phone = inquiry.get("phone", "") or ""
+    customer_whatsapp = whatsapp_link(customer_phone, f"Hello {inquiry.get('customer_name', '')}, this is SJ Interiors regarding your inquiry.")
 
     return Card(
         Div(
@@ -182,10 +183,10 @@ def inquiry_detail_fragment(inquiry: dict | None) -> Card:
                 ),
                 A(
                     Icon("whatsapp", cls="me-1"), "WhatsApp Chat",
-                    href=f"https://wa.me/{customer_phone}?text=Hello%20{inquiry.get('customer_name', '')},%20this%20is%20SJ%20Interiors%20regarding%20your%20service%20inquiry.",
+                    href=customer_whatsapp,
                     target="_blank", rel="noreferrer",
                     cls="btn btn-success btn-sm flex-fill fw-semibold text-white",
-                ) if customer_phone else "",
+                ) if customer_whatsapp else "",
                 A(
                     Icon("cart-plus", cls="me-1"), "Create Order",
                     href=f"/orders?new=1&inquiry_id={inquiry.get('id', '')}",

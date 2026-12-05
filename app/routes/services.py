@@ -55,7 +55,7 @@ def register_service_routes(app: Any) -> None:
         icon: str = "",
         image_url: str = "",
         sort_order: int = 0,
-        is_active: bool = True,
+        is_active: bool = False,
     ):
         """HTMX: save service (create or update)."""
         data = {

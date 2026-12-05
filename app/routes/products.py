@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from fasthtml.common import Div, HttpHeader
@@ -58,13 +60,16 @@ def register_product_routes(app: Any) -> None:
         slug: str = "",
         category_slug: str = "",
         price: str = "",
+        price_amount: str = "",
+        currency: str = "NGN",
         description: str = "",
         highlight: str = "",
         image_url: str = "",
         images_raw: str = "",
         stock_status: str = "in_stock",
         is_featured: bool = False,
-        is_active: bool = True,
+        is_active: bool = False,
+        sort_order: int = 0,
     ):
         """HTMX: save product (create or update)."""
         # Parse images list
@@ -75,16 +80,40 @@ def register_product_routes(app: Any) -> None:
                 if clean_url:
                     gallery_images.append(clean_url)
 
+        currency = currency.strip().upper()
+        if not re.fullmatch(r"[A-Z]{3}", currency):
+            return oob_alert("Currency must be a three-letter code such as NGN.", variant="danger", target="save-result"), toast_fragment("Check the currency code.", variant="danger")
+        raw_amount = price_amount.strip()
+        if not raw_amount and price.strip():
+            legacy_match = re.search(r"[0-9][0-9,]*(?:\.[0-9]+)?", price)
+            raw_amount = legacy_match.group(0).replace(",", "") if legacy_match else ""
+            currency_match = re.match(r"\s*([A-Za-z]{3})\b", price)
+            if currency_match:
+                currency = currency_match.group(1).upper()
+        try:
+            amount = Decimal(raw_amount) if raw_amount else None
+            if amount is not None and (not amount.is_finite() or amount < 0 or amount > Decimal("9999999999.99")):
+                raise InvalidOperation
+        except InvalidOperation:
+            return oob_alert("Enter a valid non-negative product price.", variant="danger", target="save-result"), toast_fragment("Check the product price.", variant="danger")
+        display_price = ""
+        if amount is not None:
+            formatted_amount = f"{amount:,.2f}".rstrip("0").rstrip(".")
+            display_price = f"{currency} {formatted_amount}"
+
         data = {
             "name": name,
             "slug": slug or name.lower().replace(" ", "-").replace("&", "and"),
             "category_slug": category_slug,
-            "price": price,
+            "price": display_price,
+            "price_amount": str(amount) if amount is not None else None,
+            "currency": currency,
             "description": description,
             "highlight": highlight,
             "image_url": image_url,
             "images": gallery_images,
             "stock_status": stock_status,
+            "sort_order": max(0, int(sort_order or 0)),
             "is_featured": bool(is_featured),
             "is_active": bool(is_active),
         }
@@ -94,11 +123,11 @@ def register_product_routes(app: Any) -> None:
         if id:
             result = update_product(id, data)
             if result:
-                log_activity(req, session, "UPDATE_PRODUCT", "product", str(id), f"Updated product '{name}' (Price: {price})")
+                log_activity(req, session, "UPDATE_PRODUCT", "product", str(id), f"Updated product '{name}' (Price: {display_price})")
         else:
             result = create_product(data)
             if result:
-                log_activity(req, session, "CREATE_PRODUCT", "product", str(result.get("id", name)), f"Created product '{name}' (Price: {price})")
+                log_activity(req, session, "CREATE_PRODUCT", "product", str(result.get("id", name)), f"Created product '{name}' (Price: {display_price})")
 
         if result:
             categories = get_all_categories()

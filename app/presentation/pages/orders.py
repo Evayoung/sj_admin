@@ -8,7 +8,7 @@ from typing import Any
 from fasthtml.common import A, Div, Form, H3, H5, Input, Label, Option, P, Select, Small, Span, Textarea
 from faststrap import Badge, Button, Card, Col, Container, Icon, Row
 
-from app.presentation.page_helpers import empty_state, filter_pill
+from app.presentation.page_helpers import empty_state, filter_pill, whatsapp_link
 
 
 def _format_date(date_str: str) -> str:
@@ -189,7 +189,7 @@ def order_editor_fragment(order: dict | None = None, customer_name: str = "", ph
                 Div(
                     Label("Order Number (auto if blank)", fr="order-num", cls="form-label fw-semibold small"),
                     Input(type="text", name="order_number", id="order-num", value=order_num,
-                          cls="form-control", placeholder="e.g. SJ-2026-0001"),
+                          cls="form-control", placeholder="e.g. SJ-2026-12345678"),
                     cls="col-12 col-md-6 mb-3",
                 ),
             ),
@@ -231,8 +231,9 @@ def order_detail_fragment(order: dict | None) -> Card:
 
     status = order.get("status", "processing")
     items = order.get("items", []) or []
-    customer_phone = (order.get("phone", "") or "").replace("+", "").replace(" ", "").replace("-", "")
+    customer_phone = order.get("phone", "") or ""
     order_num = order.get("order_number", "N/A")
+    customer_whatsapp = whatsapp_link(customer_phone, f"Hello {order.get('customer_name', '')}, your order {order_num} is currently {status.upper()}.")
 
     return Card(
         Div(
@@ -287,10 +288,10 @@ def order_detail_fragment(order: dict | None) -> Card:
             Div(
                 A(
                     Icon("whatsapp", cls="me-1"), "WhatsApp Notification",
-                    href=f"https://wa.me/{customer_phone}?text=Hello%20{order.get('customer_name', '')},%20your%20order%20{order_num}%20is%20currently%20{status.upper()}.",
+                    href=customer_whatsapp,
                     target="_blank", rel="noreferrer",
                     cls="btn btn-outline-success btn-sm flex-fill",
-                ) if customer_phone else "",
+                ) if customer_whatsapp else "",
                 A(
                     Icon("pencil", cls="me-1"), "Edit Order",
                     hx_get=f'/orders/editor?order_id={order.get("id", "")}',

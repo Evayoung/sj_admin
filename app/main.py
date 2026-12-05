@@ -5,8 +5,11 @@ from __future__ import annotations
 import time as _session_time
 from pathlib import Path
 from urllib.parse import quote
+from urllib.parse import urlsplit
 
 from fasthtml.common import Beforeware, FastHTML, Link, Redirect, Script
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import PlainTextResponse
 from faststrap import add_bootstrap, add_pwa, mount_assets
 
 try:
@@ -19,6 +22,22 @@ except ImportError:
     from theme import SJ_ADMIN_THEME, setup_theme_defaults
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class SameOriginMutationMiddleware(BaseHTTPMiddleware):
+    """Reject cross-origin state-changing browser requests."""
+
+    async def dispatch(self, request, call_next):
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            origin = request.headers.get("origin")
+            host = request.headers.get("host", "").lower()
+            if origin:
+                origin_host = urlsplit(origin).netloc.lower()
+                if not host or origin_host != host:
+                    return PlainTextResponse("Cross-origin mutation rejected.", status_code=403)
+            elif request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+                return PlainTextResponse("Cross-origin mutation rejected.", status_code=403)
+        return await call_next(request)
 
 
 def _require_admin_login(req, session):
@@ -34,9 +53,10 @@ def _require_admin_login(req, session):
     return Redirect(f"/login?next_path={quote(next_path, safe='/?=&')}")
 
 
-JS_VERSION = "20261006"
+JS_VERSION = "20261205-documents"
 
 app = FastHTML(secret_key=settings.secret_key, session_cookie=settings.session_cookie)
+app.add_middleware(SameOriginMutationMiddleware)
 app.before.append(
     Beforeware(
         _require_admin_login,
@@ -50,7 +70,7 @@ app.before.append(
             r"/manifest\.json",
             r"/sw\.js",
             r"/offline",
-            r"^/documents/(preview|pdf|download|print|respond|decision|comment|confirm-payment)/.*",
+            r"^/documents/(preview|pdf|download|respond|decision|comment|confirm-payment)/.*",
         ],
     )
 )

@@ -284,7 +284,6 @@ def feedback_page(items: list[dict[str, Any]], active_filter: str = "all") -> li
                                 empty_state(
                                     "No Feedback Submissions Found",
                                     "When customers leave reviews or submit service inquiries through the public /feedback portal, they will appear here.",
-                                    icon="chat-square-quote",
                                 ),
                                 colspan=5,
                                 cls="py-5 text-center",

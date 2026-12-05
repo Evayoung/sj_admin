@@ -147,7 +147,7 @@ def register_order_routes(app: Any) -> None:
     @app.post("/orders/status")
     def order_status_update(req=None, session=None, id: str = "", status: str = "", notes: str = ""):
         """HTMX: update order status."""
-        if not id or not status:
+        if not id or status not in {"processing", "shipped", "delivered", "cancelled"}:
             return oob_alert("Missing parameters.", variant="danger", target="order-detail-result"), toast_fragment("Missing parameters.", variant="danger")
         from app.infrastructure.audit_repository import log_activity
         result = update_order_status(id, status, notes)

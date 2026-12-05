@@ -89,6 +89,29 @@
   }
 }
 
+/* Clear, touch-friendly document editing on narrow screens. */
+.document-editor-card .form-control,
+.document-editor-card .form-select,
+.document-editor-card .btn {
+  min-height: 44px;
+}
+.document-editor-card .doc-item-row {
+  padding: 0.85rem 0.25rem 0.25rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--admin-border, #e7e0ed);
+  border-radius: 0.75rem;
+}
+.document-editor-card #document-estimate-total {
+  color: var(--admin-primary-dark, #4a2d8f);
+  font-weight: 700;
+}
+@media (max-width: 767.98px) {
+  .document-editor-card { padding: 1rem !important; }
+  .document-editor-card .doc-item-row > [class*="col-"] { margin-bottom: 0.65rem !important; }
+  .client-portal-sticky-bar .container > div { align-items: stretch !important; }
+  .client-portal-sticky-bar .btn { min-height: 44px; }
+}
+
 /* ====== _typography.css ====== */
 /* ──────────────────────────────────────────────
    SJ Interiors Admin — Typography (Light theme)

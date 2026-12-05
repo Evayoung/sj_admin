@@ -13,6 +13,7 @@ try:
     from ..presentation.page_helpers import oob_alert, toast_fragment
     from ..presentation.shell import page_frame
     from ..presentation.pages.settings import settings_page
+    from ..presentation.storefront_copy_fields import STOREFRONT_COPY_FIELDS
 except ImportError:
     from app.infrastructure.audit_repository import log_activity
     from app.infrastructure.auth_repository import update_sister_profile
@@ -20,6 +21,7 @@ except ImportError:
     from app.presentation.page_helpers import oob_alert, toast_fragment
     from app.presentation.shell import page_frame
     from app.presentation.pages.settings import settings_page
+    from app.presentation.storefront_copy_fields import STOREFRONT_COPY_FIELDS
 
 
 def register_settings_routes(app: Any) -> None:
@@ -28,6 +30,38 @@ def register_settings_routes(app: Any) -> None:
     def settings_view():
         config = get_brand_config()
         return page_frame(*settings_page(config), current="/settings", title="Settings & Brand Studio")
+
+    @app.post("/settings/storefront-copy/save")
+    async def settings_storefront_copy_save(req: Request):
+        """Save owner-managed copy for public shop, home, and services sections."""
+        session = req.scope.get("session", {})
+        form = await req.form()
+        previous = get_brand_config().get("storefront_copy") or {}
+        if isinstance(previous, str):
+            import json
+            try: previous = json.loads(previous)
+            except Exception: previous = {}
+        copy = dict(previous) if isinstance(previous, dict) else {}
+        for key in STOREFRONT_COPY_FIELDS:
+            copy[key] = str(form.get(key, "")).strip()[:4000]
+        import json
+        try:
+            steps = json.loads(str(form.get("service_steps", "[]")))
+            if not isinstance(steps, list) or len(steps) > 8 or any(not isinstance(step, dict) for step in steps):
+                raise ValueError("Service steps must be a JSON array with up to 8 objects.")
+            copy["service_steps"] = [
+                {field: str(step.get(field, "")).strip()[:500] for field in ("number", "title", "description")}
+                for step in steps
+            ]
+        except (ValueError, TypeError):
+            msg = "Service steps were not saved. Enter a valid JSON array of step objects."
+            return oob_alert(msg, variant="danger", target="storefront-copy-result"), toast_fragment(msg, variant="danger")
+        if update_brand_config("storefront_copy", copy):
+            log_activity(req, session, "UPDATE_SETTINGS", "settings", "storefront_copy", "Updated public storefront copy")
+            msg = "Storefront copy saved successfully."
+            return oob_alert(msg, variant="success", target="storefront-copy-result"), toast_fragment(msg, variant="success")
+        msg = "Storefront copy could not be saved. Check the database connection and retry."
+        return oob_alert(msg, variant="danger", target="storefront-copy-result"), toast_fragment(msg, variant="danger")
 
     @app.post("/settings/save")
     def settings_save(
@@ -83,6 +117,62 @@ def register_settings_routes(app: Any) -> None:
             log_activity(req, session, "UPDATE_SETTINGS", "settings", "hero_slides", f"Updated hero slides ({len(slides)} slides)")
             return oob_alert("Hero slides saved successfully!", variant="success", target="hero-result"), toast_fragment("Hero slides saved successfully!", variant="success")
         return oob_alert("Failed to save hero slides.", variant="danger", target="hero-result"), toast_fragment("Failed to save hero slides.", variant="danger")
+
+    @app.post("/settings/editorial/save")
+    async def settings_editorial_save(req: Request):
+        """Save owner-managed about-page, value-point, benefit, and lookbook content."""
+        session = req.scope.get("session", {})
+        form = await req.form()
+        updates = {
+            "about_title": str(form.get("about_title", "")).strip(),
+            "about_subtitle": str(form.get("about_subtitle", "")).strip(),
+            "about_copy": str(form.get("about_copy", "")).strip(),
+            "about_support": str(form.get("about_support", "")).strip(),
+            "about_image_url": str(form.get("about_image_url", "")).strip(),
+            "contact_title": str(form.get("contact_title", "")).strip(),
+            "contact_copy": str(form.get("contact_copy", "")).strip(),
+            "contact_support_title": str(form.get("contact_support_title", "")).strip(),
+            "contact_support_items": [line.strip() for line in str(form.get("contact_support_items", "")).splitlines() if line.strip()],
+            "contact_image_url": str(form.get("contact_image_url", "")).strip(),
+            "contact_image_alt": str(form.get("contact_image_alt", "")).strip(),
+            "contact_form_eyebrow": str(form.get("contact_form_eyebrow", "")).strip(),
+            "contact_form_title": str(form.get("contact_form_title", "")).strip(),
+            "contact_form_copy": str(form.get("contact_form_copy", "")).strip(),
+        }
+        titles, copies = form.getlist("value_title[]"), form.getlist("value_copy[]")
+        updates["value_points"] = [
+            {"title": str(title).strip(), "copy": str(copies[index]).strip() if index < len(copies) else ""}
+            for index, title in enumerate(titles)
+            if str(title).strip() and index < len(copies) and str(copies[index]).strip()
+        ]
+        updates["wholesale_benefits"] = [str(item).strip() for item in form.getlist("benefit[]") if str(item).strip()]
+        social_labels = form.getlist("social_label[]")
+        social_handles = form.getlist("social_handle[]")
+        social_icons = form.getlist("social_icon[]")
+        social_hrefs = form.getlist("social_href[]")
+        updates["socials"] = [
+            {"label": str(label).strip(),
+             "handle": str(social_handles[index]).strip() if index < len(social_handles) else "",
+             "icon": str(social_icons[index]).strip() if index < len(social_icons) else "link",
+             "href": str(social_hrefs[index]).strip()}
+            for index, label in enumerate(social_labels)
+            if str(label).strip() and index < len(social_hrefs) and str(social_hrefs[index]).strip()
+        ]
+        lookbook_titles = form.getlist("lookbook_title[]")
+        lookbook_images = form.getlist("lookbook_image[]")
+        lookbook_alts = form.getlist("lookbook_alt[]")
+        updates["lookbook_items"] = [
+            {"title": str(title).strip(), "image_url": str(lookbook_images[index]).strip(),
+             "alt": str(lookbook_alts[index]).strip() if index < len(lookbook_alts) else ""}
+            for index, title in enumerate(lookbook_titles)
+            if str(title).strip() and index < len(lookbook_images) and str(lookbook_images[index]).strip()
+        ]
+
+        success = all(update_brand_config(key, value) for key, value in updates.items())
+        if success:
+            log_activity(req, session, "UPDATE_SETTINGS", "settings", "editorial_content", "Updated about page and lookbook content")
+            return oob_alert("About page and lookbook saved.", variant="success", target="editorial-result"), toast_fragment("Editorial content saved.", variant="success")
+        return oob_alert("Some editorial fields failed to save. Please retry.", variant="danger", target="editorial-result"), toast_fragment("Save failed.", variant="danger")
 
     @app.post("/settings/testimonials/save")
     async def settings_testimonials_save(req: Request):

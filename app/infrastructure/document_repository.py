@@ -2,163 +2,47 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 import uuid
+import secrets
 
 from app.infrastructure.supabase_client import get_service_client, has_supabase
 
 
-# In-memory document storage fallback populated with initial live test records
-_LOCAL_DOCUMENTS: dict[str, dict] = {}
-
-
-def _init_default_documents():
-    if _LOCAL_DOCUMENTS:
-        return
-
-    # 1. Quotation: QTN-2026-0042
-    qtn_items = get_official_sample_items()
-    qtn_total = sum(float(it["quantity"]) * float(it["unit_price"]) for it in qtn_items)
-    qtn_id = "doc-qtn-2026-0042"
-    _LOCAL_DOCUMENTS[qtn_id] = {
-        "id": qtn_id,
-        "kind": "quotation",
-        "document_number": "QTN-2026-0042",
-        "customer_name": "Chief Meshell",
-        "customer_phone": "09029952120",
-        "customer_email": "meshell@sjinteriors.ng",
-        "title": "Comprehensive 3-Bedroom Apartment Furnishing & Window Dressing",
-        "subtitle": "SJ Interiors • Deco and Beddings Supply",
-        "notes": "Full comprehensive cost quotation covering 6 divisions: living room drapery, bedroom blackout curtains, window blinds, luxury bedding, turnkey kitchenware, and installation.",
-        "terms": "• Quotation validity: 14 business days from issuance date.\n• 70% commitment deposit required before procurement and tailoring commences; balance due upon delivery/installation.\n• All items supplied remain the quality standard of SJ Interior Deco & Beddings.",
-        "status": "sent",
-        "total_amount": qtn_total,
-        "amount_paid": 0,
-        "balance_due": qtn_total,
-        "currency": "NGN",
-        "access_token": "token-qtn-meshell-2026",
-        "view_count": 2,
-        "viewed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "created_at": datetime.now().isoformat(),
-        "document_items": qtn_items,
-        "comments": [
-            {
-                "id": "c1",
-                "author": "Chief Meshell",
-                "message": "Please ensure the living room bronze pole matches the gold wall sconces.",
-                "created_at": "Today at 2:15 PM",
-            }
-        ],
-    }
-
-    # 2. Proposal: PRO-2026-0018
-    pro_items = [
-        {"category_group": "1. SITTING ROOM CURTAINS (3 WINDOWS ESTIMATION)", "description": "Custom Double Pleated Drapes", "specification": "Luxury velvet drapes with sheer lining", "quantity": 12, "unit_price": 15000, "unit_label": "₦15,000.00"},
-        {"category_group": "3. INTERIOR DECOR & BLINDS", "description": "Motorized Zebra Blinds", "specification": "Smart motorized zebra blinds with remote", "quantity": 4, "unit_price": 45000, "unit_label": "₦45,000.00"},
-        {"category_group": "4. BEDROOM & BEDDING", "description": "Hotel Suite King Bedding Bundle", "specification": "400TC Egyptian cotton duvet, sheets & 4 pillows", "quantity": 2, "unit_price": 85000, "unit_label": "₦85,000.00"},
-        {"category_group": "6. LOGISTICS & WORKMANSHIP", "description": "Turnkey Staging & Installation", "specification": "Complete space setup and mounting", "quantity": 1, "unit_price": 50000, "unit_label": "₦50,000.00"},
-    ]
-    pro_total = sum(float(it["quantity"]) * float(it["unit_price"]) for it in pro_items)
-    pro_id = "doc-pro-2026-0018"
-    _LOCAL_DOCUMENTS[pro_id] = {
-        "id": pro_id,
-        "kind": "proposal",
-        "document_number": "PRO-2026-0018",
-        "customer_name": "Chief Meshell",
-        "customer_phone": "09029952120",
-        "customer_email": "meshell@sjinteriors.ng",
-        "title": "Turnkey Penthouse Interior Styling & Luxury Staging Proposal",
-        "subtitle": "SJ Interiors • Bespoke Design Proposal",
-        "notes": "Concept design and execution plan for luxury penthouse shortlet property.",
-        "terms": "Valid for 30 calendar days. Design scope verification required before fabrication.",
-        "status": "sent",
-        "total_amount": pro_total,
-        "amount_paid": 0,
-        "balance_due": pro_total,
-        "currency": "NGN",
-        "access_token": "token-pro-meshell-2026",
-        "view_count": 1,
-        "viewed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "created_at": datetime.now().isoformat(),
-        "document_items": pro_items,
-        "comments": [],
-    }
-
-    # 3. Invoice: INV-2026-0105
-    inv_items = [
-        {"category_group": "1. SITTING ROOM CURTAINS (3 WINDOWS ESTIMATION)", "description": "Custom Eyelet Drapes (Living Room)", "specification": "Heavyweight jacquard drapes with bronze hardware", "quantity": 18, "unit_price": 6500, "unit_label": "₦6,500.00"},
-        {"category_group": "2. BEDROOM CURTAINS", "description": "Blackout Curtains (Master Bed)", "specification": "100% Light-block drapes with rings", "quantity": 16, "unit_price": 4500, "unit_label": "₦4,500.00"},
-        {"category_group": "4. BEDROOM & BEDDING", "description": "400TC Luxury White Duvet Set (6x6)", "specification": "King size hotel collection with 4 pillowcases", "quantity": 2, "unit_price": 38000, "unit_label": "₦38,000.00"},
-        {"category_group": "6. LOGISTICS & WORKMANSHIP", "description": "Delivery & Mounting Labor", "specification": "On-site installation at client residence", "quantity": 1, "unit_price": 25000, "unit_label": "₦25,000.00"},
-    ]
-    inv_total = sum(float(it["quantity"]) * float(it["unit_price"]) for it in inv_items)
-    inv_id = "doc-inv-2026-0105"
-    _LOCAL_DOCUMENTS[inv_id] = {
-        "id": inv_id,
-        "kind": "invoice",
-        "document_number": "INV-2026-0105",
-        "customer_name": "Chief Meshell",
-        "customer_phone": "09029952120",
-        "customer_email": "meshell@sjinteriors.ng",
-        "title": "Official Invoice for Living Room & Master Bedroom Furnishing",
-        "subtitle": "SJ Interiors • Official Commercial Invoice",
-        "notes": "Please transfer 70% commitment deposit or full payment to account details provided.",
-        "terms": "Payment due within 7 days. Account: SJ Interior Deco & Beddings / 08026022672 / GTBank.",
-        "status": "sent",
-        "total_amount": inv_total,
-        "amount_paid": 0,
-        "balance_due": inv_total,
-        "currency": "NGN",
-        "access_token": "token-inv-meshell-2026",
-        "view_count": 4,
-        "viewed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "created_at": datetime.now().isoformat(),
-        "document_items": inv_items,
-        "comments": [],
-        "payment_claimed": False,
-    }
-
-    # 4. Receipt: REC-2026-0088
-    rec_items = [
-        {"category_group": "1. SITTING ROOM CURTAINS (3 WINDOWS ESTIMATION)", "description": "Custom Eyelet Drapes (Living Room)", "specification": "Heavyweight jacquard drapes with bronze hardware", "quantity": 18, "unit_price": 6500, "unit_label": "₦6,500.00"},
-        {"category_group": "2. BEDROOM CURTAINS", "description": "Blackout Curtains (Master Bed)", "specification": "100% Light-block drapes with rings", "quantity": 16, "unit_price": 4500, "unit_label": "₦4,500.00"},
-        {"category_group": "4. BEDROOM & BEDDING", "description": "400TC Luxury White Duvet Set (6x6)", "specification": "King size hotel collection with 4 pillowcases", "quantity": 2, "unit_price": 38000, "unit_label": "₦38,000.00"},
-        {"category_group": "6. LOGISTICS & WORKMANSHIP", "description": "Delivery & Mounting Labor", "specification": "On-site installation at client residence", "quantity": 1, "unit_price": 25000, "unit_label": "₦25,000.00"},
-    ]
-    rec_total = sum(float(it["quantity"]) * float(it["unit_price"]) for it in rec_items)
-    rec_id = "doc-rec-2026-0088"
-    _LOCAL_DOCUMENTS[rec_id] = {
-        "id": rec_id,
-        "kind": "receipt",
-        "document_number": "REC-2026-0088",
-        "customer_name": "Chief Meshell",
-        "customer_phone": "09029952120",
-        "customer_email": "meshell@sjinteriors.ng",
-        "title": "Payment Receipt for Living Room & Master Bedroom Furnishing",
-        "subtitle": "SJ Interiors • Official Payment Receipt",
-        "notes": "Payment received via Bank Transfer. Reference: GTB/TRF/982173. Date: Feb 19, 2026.",
-        "terms": "Thank you for your payment! Goods supplied and services rendered remain the high standard of SJ Interior Deco & Beddings.",
-        "status": "paid",
-        "total_amount": rec_total,
-        "amount_paid": rec_total,
-        "balance_due": 0.0,
-        "payment_method": "Bank Transfer",
-        "payment_reference": "GTB/TRF/982173",
-        "payment_date": datetime.now().strftime("%b %d, %Y"),
-        "related_invoice_id": inv_id,
-        "currency": "NGN",
-        "access_token": "token-rec-meshell-2026",
-        "view_count": 3,
-        "viewed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "created_at": datetime.now().isoformat(),
-        "document_items": rec_items,
-        "comments": [],
-    }
+def _atomic_document_result(response: Any) -> dict | None:
+    """Normalize the JSON returned by the atomic document database functions."""
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        data = data[0] if data else None
+    if isinstance(data, str):
+        import json
+        try:
+            data = json.loads(data)
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(data, dict):
+        return None
+    if "document" not in data:
+        nested = data.get("create_document_with_items") or data.get("update_document_with_items")
+        data = nested if isinstance(nested, dict) else data
+    document = data.get("document")
+    if not isinstance(document, dict):
+        return None
+    document["document_items"] = data.get("document_items", []) or []
+    # jsonb_populate_record can explicitly assign NULL over SQL column defaults.
+    # Keep older rows and RPC responses safe for the editor and portal.
+    document["amount_paid"] = document.get("amount_paid") or 0
+    document["balance_due"] = document.get("balance_due") or 0
+    document["currency"] = document.get("currency") or "NGN"
+    document["payment_claimed"] = bool(document.get("payment_claimed"))
+    document["view_count"] = document.get("view_count") or 0
+    document["comments"] = document.get("comments") or []
+    return document
 
 
 def generate_document_number(kind: str = "proposal") -> str:
-    """Generate sequential or timestamped document number, e.g. QTN-2026-4821, REC-2026-4821."""
+    """Generate a low-collision document reference, e.g. QTN-2026-12345678."""
     prefix_map = {
         "proposal": "PRO",
         "quotation": "QTN",
@@ -167,69 +51,112 @@ def generate_document_number(kind: str = "proposal") -> str:
     }
     prefix = prefix_map.get(kind.lower(), "DOC")
     year = datetime.now().year
-    rand_seq = f"{int(datetime.now().strftime('%m%d%H%M')) % 9000 + 1000}"
+    rand_seq = f"{secrets.randbelow(90_000_000) + 10_000_000}"
     return f"{prefix}-{year}-{rand_seq}"
 
 
 def get_all_documents(kind: str = "", status: str = "") -> list[dict]:
     """Fetch all documents, optionally filtered by kind and status."""
-    _init_default_documents()
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                query = client.table("documents").select("*, document_items(*)")
-                if kind and kind != "all":
-                    query = query.eq("kind", kind)
-                if status and status != "all":
-                    query = query.eq("status", status)
-                result = query.order("created_at", desc=True).execute()
-                return getattr(result, "data", []) or []
-            except Exception as e:
-                print(f"Supabase fetch documents fallback: {e}")
-
-    docs = list(_LOCAL_DOCUMENTS.values())
-    if kind and kind != "all":
-        docs = [d for d in docs if d.get("kind") == kind]
-    if status and status != "all":
-        docs = [d for d in docs if d.get("status") == status]
-    return sorted(docs, key=lambda d: d.get("created_at", ""), reverse=True)
+    if not has_supabase():
+        return []
+    client = get_service_client()
+    if not client:
+        return []
+    try:
+        query = client.table("documents").select("*, document_items(*)")
+        if kind and kind != "all":
+            query = query.eq("kind", kind)
+        if status and status != "all":
+            query = query.eq("status", status)
+        result = query.order("created_at", desc=True).execute()
+        return getattr(result, "data", []) or []
+    except Exception:
+        return []
 
 
 def get_document_by_id(doc_id: str) -> dict | None:
     """Fetch a single document with its items by ID."""
-    _init_default_documents()
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                result = client.table("documents").select("*, document_items(*)").eq("id", doc_id).execute()
-                rows = getattr(result, "data", [])
-                if rows:
-                    return rows[0]
-            except Exception:
-                pass
-
-    return _LOCAL_DOCUMENTS.get(doc_id)
+    if not has_supabase():
+        return None
+    client = get_service_client()
+    if not client:
+        return None
+    try:
+        result = client.table("documents").select("*, document_items(*)").eq("id", doc_id).execute()
+        rows = getattr(result, "data", [])
+        if rows:
+            return rows[0]
+    except Exception:
+        return None
+    return None
 
 
 def get_document_by_token(token: str) -> dict | None:
     """Fetch document for client portal by access token."""
-    _init_default_documents()
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                result = client.table("documents").select("*, document_items(*)").eq("access_token", token).execute()
-                rows = getattr(result, "data", [])
-                if rows:
-                    return rows[0]
-            except Exception:
-                pass
+    if not token or not has_supabase():
+        return None
+    client = get_service_client()
+    if not client:
+        return None
+    try:
+        result = client.table("documents").select("*, document_items(*)").eq("access_token", token).execute()
+        rows = getattr(result, "data", [])
+        if not rows:
+            return None
+        row = rows[0]
+        expires_at = row.get("access_token_expires_at")
+        if row.get("access_token_revoked_at") or not expires_at:
+            return None
+        try:
+            expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            if expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry <= datetime.now(timezone.utc):
+                return None
+        except (TypeError, ValueError):
+            return None
+        return row
+    except Exception:
+        return None
 
-    for d in _LOCAL_DOCUMENTS.values():
-        if d.get("access_token") == token:
-            return d
+
+def revoke_document_access(doc_id: str) -> dict | None:
+    """Revoke a customer portal token without deleting the document."""
+    return _update_persisted_document(doc_id, {
+        "access_token_revoked_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+
+def regenerate_document_access_token(doc_id: str, valid_days: int = 30) -> dict | None:
+    """Rotate portal access after verifying the target document exists."""
+    if not get_document_by_id(doc_id):
+        return None
+    return _update_persisted_document(doc_id, {
+        "access_token": secrets.token_urlsafe(32),
+        "access_token_expires_at": (
+            datetime.now(timezone.utc) + timedelta(days=max(1, min(valid_days, 365)))
+        ).isoformat(),
+        "access_token_revoked_at": None,
+    })
+
+
+def _update_persisted_document(doc_id: str, updates: dict[str, Any]) -> dict | None:
+    """Return the updated database row; never present an in-memory write as saved."""
+    if not has_supabase():
+        return None
+    client = get_service_client()
+    if not client:
+        return None
+    try:
+        result = client.table("documents").update(updates).eq("id", doc_id).execute()
+        rows = getattr(result, "data", [])
+        if rows:
+            row = rows[0]
+            items = client.table("document_items").select("*").eq("document_id", doc_id).order("sort_order").execute()
+            row["document_items"] = getattr(items, "data", []) or []
+            return row
+    except Exception:
+        return None
     return None
 
 
@@ -242,25 +169,10 @@ def record_document_view(token: str) -> dict | None:
 
     views = int(doc.get("view_count") or 0) + 1
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    doc["view_count"] = views
-    doc["viewed_at"] = now_str
+    updates = {"view_count": views, "viewed_at": now_str}
     if doc.get("status") in ["draft", "sent"]:
-        doc["status"] = "viewed"
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                update_data = {
-                    "view_count": views,
-                    "viewed_at": now_str,
-                }
-                if doc.get("status") == "viewed":
-                    update_data["status"] = "viewed"
-                client.table("documents").update(update_data).eq("id", doc["id"]).execute()
-            except Exception:
-                pass
-    return doc
+        updates["status"] = "viewed"
+    return _update_persisted_document(str(doc["id"]), updates)
 
 
 def record_client_decision(token: str, decision: str, notes: str = "") -> dict | None:
@@ -278,26 +190,14 @@ def record_client_decision(token: str, decision: str, notes: str = "") -> dict |
     else:
         new_status = "revision_requested"
 
-    doc["client_decision"] = norm_decision
-    doc["client_decision_at"] = now_str
-    doc["client_notes"] = notes
-    doc["status"] = new_status
-
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                update_data = {
-                    "client_decision": decision,
-                    "client_decision_at": now_str,
-                    "client_notes": notes,
-                    "status": new_status,
-                }
-                client.table("documents").update(update_data).eq("id", doc["id"]).execute()
-            except Exception:
-                pass
-    return doc
+    if norm_decision not in {"accepted", "approved", "declined", "rejected", "revision_requested", "revision"}:
+        return None
+    return _update_persisted_document(str(doc["id"]), {
+        "client_decision": norm_decision,
+        "client_decision_at": now_str,
+        "client_notes": notes,
+        "status": new_status,
+    })
 
 
 def add_document_comment(token: str, author_name: str, message: str) -> dict | None:
@@ -319,16 +219,7 @@ def add_document_comment(token: str, author_name: str, message: str) -> dict | N
         "created_at": datetime.now().strftime("%b %d, %Y %I:%M %p"),
     }
     comments.append(new_entry)
-    doc["comments"] = comments
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                client.table("documents").update({"comments": comments}).eq("id", doc["id"]).execute()
-            except Exception:
-                pass
-    return doc
+    return _update_persisted_document(str(doc["id"]), {"comments": comments})
 
 
 def record_client_payment_claim(token: str, payment_method: str = "Bank Transfer", payment_reference: str = "", notes: str = "") -> dict | None:
@@ -338,38 +229,30 @@ def record_client_payment_claim(token: str, payment_method: str = "Bank Transfer
         return None
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    doc["payment_claimed"] = True
-    doc["payment_method"] = payment_method
-    doc["payment_reference"] = payment_reference
-    doc["client_notes"] = f"Payment confirmation claimed on {now_str}. Ref: {payment_reference}. Notes: {notes}"
-    doc["status"] = "payment_pending"
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                update_data = {
-                    "payment_claimed": True,
-                    "payment_method": payment_method,
-                    "payment_reference": payment_reference,
-                    "client_notes": doc["client_notes"],
-                    "status": "payment_pending",
-                }
-                client.table("documents").update(update_data).eq("id", doc["id"]).execute()
-            except Exception:
-                pass
-    return doc
+    if doc.get("kind") != "invoice":
+        return None
+    client_notes = f"Payment confirmation claimed on {now_str}. Ref: {payment_reference}. Notes: {notes}"
+    return _update_persisted_document(str(doc["id"]), {
+        "payment_claimed": True,
+        "payment_method": payment_method,
+        "payment_reference": payment_reference,
+        "client_notes": client_notes,
+        "status": "payment_pending",
+    })
 
 
 def convert_invoice_to_receipt(invoice_id: str, amount_paid: float | None = None, payment_method: str = "Bank Transfer", payment_reference: str = "") -> dict | None:
-    """Generate an official receipt from a confirmed invoice and mark invoice as paid."""
+    """Record a payment receipt and update the invoice's paid or partial status."""
     invoice = get_document_by_id(invoice_id)
     if not invoice:
         return None
 
     tot = float(invoice.get("total_amount") or 0)
     paid = float(amount_paid) if amount_paid is not None else tot
-    balance = max(0.0, tot - paid)
+    previous_paid = float(invoice.get("amount_paid") or 0)
+    if paid <= 0 or paid > max(0.0, tot - previous_paid):
+        return None
+    invoice_balance = max(0.0, tot - previous_paid - paid)
     now_str = datetime.now().strftime("%b %d, %Y")
 
     receipt_data = {
@@ -381,10 +264,10 @@ def convert_invoice_to_receipt(invoice_id: str, amount_paid: float | None = None
         "title": f"Payment Receipt for {invoice.get('title', 'Interior Furnishing')}",
         "terms": "Thank you for your payment! Goods supplied and services rendered remain the high standard of SJ Interior Deco & Beddings.",
         "notes": f"Payment received via {payment_method}. Reference: {payment_reference or 'N/A'}. Date: {now_str}.",
-        "status": "paid" if balance == 0 else "partially_paid",
-        "total_amount": tot,
+        "status": "paid",
+        "total_amount": paid,
         "amount_paid": paid,
-        "balance_due": balance,
+        "balance_due": 0,
         "payment_method": payment_method,
         "payment_reference": payment_reference,
         "payment_date": now_str,
@@ -408,23 +291,50 @@ def convert_invoice_to_receipt(invoice_id: str, amount_paid: float | None = None
 
     receipt = create_document(receipt_data, items=receipt_items)
 
-    # Mark original invoice as paid
-    update_document_status(invoice_id, "paid")
+    # Receipts record this payment; the invoice tracks cumulative payments.
+    update_document(invoice_id, {
+        "amount_paid": previous_paid + paid,
+        "balance_due": invoice_balance,
+        "status": "paid" if invoice_balance == 0 else "partially_paid",
+    })
     return receipt
 
 
 def create_document(doc_data: dict, items: list[dict] | None = None) -> dict | None:
     """Create a document and associated line items."""
-    _init_default_documents()
+    if not has_supabase():
+        return None
+    client = get_service_client()
+    if not client:
+        return None
 
     if not doc_data.get("document_number"):
         doc_data["document_number"] = generate_document_number(doc_data.get("kind", "proposal"))
     if not doc_data.get("access_token"):
-        doc_data["access_token"] = str(uuid.uuid4())
+        doc_data["access_token"] = secrets.token_urlsafe(32)
+    doc_data["access_token_expires_at"] = (
+        datetime.now(timezone.utc) + timedelta(days=30)
+    ).isoformat()
+    doc_data["access_token_revoked_at"] = None
 
     items = items or []
     total_amount = sum(float(it.get("quantity", 1)) * float(it.get("unit_price", 0)) for it in items)
     doc_data["total_amount"] = total_amount
+    amount_paid = doc_data.get("amount_paid")
+    amount_paid = float(amount_paid) if amount_paid is not None else 0.0
+    doc_data["amount_paid"] = amount_paid
+    doc_data["balance_due"] = (
+        float(doc_data["balance_due"])
+        if doc_data.get("balance_due") is not None
+        else max(0.0, total_amount - amount_paid)
+    )
+    doc_data["currency"] = doc_data.get("currency") or "NGN"
+    if doc_data.get("payment_claimed") is None:
+        doc_data["payment_claimed"] = False
+    if doc_data.get("view_count") is None:
+        doc_data["view_count"] = 0
+    if doc_data.get("comments") is None:
+        doc_data["comments"] = []
 
     raw_id = doc_data.get("id")
     if not raw_id or raw_id.startswith("doc-"):
@@ -437,40 +347,24 @@ def create_document(doc_data: dict, items: list[dict] | None = None) -> dict | N
     doc_data.setdefault("view_count", 0)
     doc_data.setdefault("comments", [])
 
-    # Save to local store
-    _LOCAL_DOCUMENTS[doc_id] = doc_data
-
-    # Save to Supabase if available
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                db_data = {k: v for k, v in doc_data.items() if k != "document_items"}
-                res = client.table("documents").insert(db_data).execute()
-                rows = getattr(res, "data", [])
-                if rows:
-                    real_id = rows[0]["id"]
-                    for idx, item in enumerate(items):
-                        item_data = {
-                            "document_id": real_id,
-                            "description": item.get("description", "Item"),
-                            "quantity": float(item.get("quantity", 1)),
-                            "unit_price": float(item.get("unit_price", 0)),
-                            "sort_order": idx + 1,
-                            "category_group": item.get("category_group", ""),
-                            "specification": item.get("specification", ""),
-                            "unit_label": item.get("unit_label", ""),
-                        }
-                        client.table("document_items").insert(item_data).execute()
-            except Exception as e:
-                print(f"Supabase create document fallback: {e}")
-
-    return _LOCAL_DOCUMENTS[doc_id]
+    try:
+        db_data = {k: v for k, v in doc_data.items() if k != "document_items"}
+        response = client.rpc("create_document_with_items", {
+            "p_document": db_data,
+            "p_items": items,
+        }).execute()
+        return _atomic_document_result(response)
+    except Exception:
+        return None
 
 
 def update_document(doc_id: str, doc_data: dict, items: list[dict] | None = None) -> dict | None:
     """Update document header and replace line items if provided."""
-    _init_default_documents()
+    if not has_supabase():
+        return None
+    client = get_service_client()
+    if not client:
+        return None
     existing = get_document_by_id(doc_id)
     if not existing:
         return create_document(doc_data, items=items)
@@ -478,71 +372,57 @@ def update_document(doc_id: str, doc_data: dict, items: list[dict] | None = None
     if items is not None:
         total_amount = sum(float(it.get("quantity", 1)) * float(it.get("unit_price", 0)) for it in items)
         doc_data["total_amount"] = total_amount
-        existing["document_items"] = items
+    try:
+        db_data = {k: v for k, v in doc_data.items() if k != "document_items"}
+        if items is not None:
+            amount_paid = db_data.get("amount_paid", existing.get("amount_paid")) or 0
+            total_amount = db_data.get("total_amount", existing.get("total_amount")) or 0
+            db_data["amount_paid"] = amount_paid
+            db_data["balance_due"] = (
+                db_data.get("balance_due", existing.get("balance_due"))
+                if db_data.get("balance_due", existing.get("balance_due")) is not None
+                else max(0.0, float(total_amount) - float(amount_paid))
+            )
+            db_data["currency"] = db_data.get("currency") or existing.get("currency") or "NGN"
+            db_data["payment_claimed"] = bool(
+                db_data.get("payment_claimed", existing.get("payment_claimed"))
+            )
+            db_data["view_count"] = db_data.get("view_count", existing.get("view_count")) or 0
+            db_data["comments"] = db_data.get("comments", existing.get("comments")) or []
+            response = client.rpc("update_document_with_items", {
+                "p_document_id": doc_id,
+                "p_document": db_data,
+                "p_items": items,
+            }).execute()
+            return _atomic_document_result(response)
 
-    for k, v in doc_data.items():
-        existing[k] = v
-
-    _LOCAL_DOCUMENTS[doc_id] = existing
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                db_data = {k: v for k, v in doc_data.items() if k != "document_items"}
-                client.table("documents").update(db_data).eq("id", doc_id).execute()
-                if items is not None:
-                    client.table("document_items").delete().eq("document_id", doc_id).execute()
-                    for idx, item in enumerate(items):
-                        item_data = {
-                            "document_id": doc_id,
-                            "description": item.get("description", "Item"),
-                            "quantity": float(item.get("quantity", 1)),
-                            "unit_price": float(item.get("unit_price", 0)),
-                            "sort_order": idx + 1,
-                            "category_group": item.get("category_group", ""),
-                            "specification": item.get("specification", ""),
-                            "unit_label": item.get("unit_label", ""),
-                        }
-                        client.table("document_items").insert(item_data).execute()
-            except Exception as e:
-                print(f"Supabase update document fallback: {e}")
-
-    return _LOCAL_DOCUMENTS[doc_id]
+        response = client.table("documents").update(db_data).eq("id", doc_id).execute()
+        rows = getattr(response, "data", [])
+        if not rows:
+            return None
+        rows[0]["document_items"] = existing.get("document_items", [])
+        return rows[0]
+    except Exception:
+        return None
 
 
 def delete_document(doc_id: str) -> bool:
     """Delete a document and its cascade items."""
-    _init_default_documents()
-    if doc_id in _LOCAL_DOCUMENTS:
-        del _LOCAL_DOCUMENTS[doc_id]
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                client.table("documents").delete().eq("id", doc_id).execute()
-            except Exception:
-                pass
-    return True
+    if not has_supabase():
+        return False
+    client = get_service_client()
+    if not client:
+        return False
+    try:
+        result = client.table("documents").delete().eq("id", doc_id).execute()
+        return bool(getattr(result, "data", []))
+    except Exception:
+        return False
 
 
 def update_document_status(doc_id: str, status: str) -> dict | None:
     """Quick update of document status."""
-    _init_default_documents()
-    doc = get_document_by_id(doc_id)
-    if doc:
-        doc["status"] = status
-        _LOCAL_DOCUMENTS[doc_id] = doc
-
-    if has_supabase():
-        client = get_service_client()
-        if client:
-            try:
-                client.table("documents").update({"status": status}).eq("id", doc_id).execute()
-            except Exception:
-                pass
-    return doc
+    return _update_persisted_document(doc_id, {"status": status})
 
 
 def get_official_sample_items() -> list[dict]:

@@ -54,7 +54,7 @@ def register_category_routes(app: Any) -> None:
         icon: str = "",
         image_url: str = "",
         sort_order: int = 0,
-        is_active: bool = True,
+        is_active: bool = False,
     ):
         """HTMX: save category (create or update)."""
         data = {
@@ -82,6 +82,15 @@ def register_category_routes(app: Any) -> None:
         """HTMX: delete category."""
         if not id:
             return JSONResponse({"error": "Missing id"}, status_code=400)
+        category = get_category_by_id(id)
+        if not category:
+            return oob_alert("Category not found.", variant="warning", target="save-result"), toast_fragment("Category not found.", variant="warning")
+        from app.infrastructure.product_repository import products_for_category_lookup
+        products = products_for_category_lookup(category.get("slug", ""))
+        if products is None:
+            return oob_alert("Could not verify category products. Please retry; the category was not deleted.", variant="danger", target="save-result"), toast_fragment("Category check failed.", variant="danger")
+        if products:
+            return oob_alert("Reassign or archive products in this category before deleting it.", variant="danger", target="save-result"), toast_fragment("Category still has products.", variant="danger")
         success = delete_category(id)
         if success:
             empty_editor = category_editor_fragment(None)
