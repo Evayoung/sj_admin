@@ -38,10 +38,6 @@ PLUM_ACCENT = colors.HexColor("#8a2760")
 GOLD = colors.HexColor("#b87d28")
 GOLD_LIGHT = colors.HexColor("#fff9ee")
 
-GREEN = colors.HexColor("#1a7a3b")
-GREEN_DARK = colors.HexColor("#125428")
-GREEN_LIGHT = colors.HexColor("#f0fdf4")
-GREEN_LINE = colors.HexColor("#ccebd7")
 
 TEXT_DARK = colors.HexColor("#1e293b")
 TEXT_MUTED = colors.HexColor("#64748b")
@@ -59,7 +55,7 @@ def _money(val: float | int | str) -> str:
 
 def _styles(is_receipt: bool = False) -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
-    primary = GREEN if is_receipt else PLUM
+    primary = PLUM
     return {
         "header_title": ParagraphStyle("DocHdrTitle", parent=base["Heading1"], fontName="Helvetica-Bold", fontSize=16, leading=19, textColor=primary, alignment=0),
         "header_sub": ParagraphStyle("DocHdrSub", parent=base["BodyText"], fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=primary, alignment=0),
@@ -107,7 +103,7 @@ def _page_decorations(canvas, doc, is_receipt: bool = False, watermark: str | No
     # Watermark
     if watermark:
         canvas.setFont("Helvetica-Bold", 46)
-        canvas.setFillColor(colors.HexColor("#f8fafc" if not is_receipt else "#f0fdf4"))
+        canvas.setFillColor(colors.HexColor("#f8fafc"))
         canvas.translate(A4[0] / 2, A4[1] / 2)
         canvas.rotate(32)
         canvas.drawCentredString(0, 0, watermark)
@@ -132,8 +128,8 @@ def build_document_pdf(doc: dict, brand_config: dict | None = None) -> Path:
     safe_doc_num = re.sub(r"[^A-Za-z0-9._-]", "_", str(doc_num)).strip("._") or "document"
     output_path = OUTPUT_DIR / f"{safe_doc_num}.pdf"
 
-    primary_color = GREEN if is_receipt else PLUM
-    tint_bg = GREEN_LIGHT if is_receipt else PLUM_LIGHT
+    primary_color = PLUM
+    tint_bg = PLUM_LIGHT
 
     styles = _styles(is_receipt)
     pdf_doc = SimpleDocTemplate(

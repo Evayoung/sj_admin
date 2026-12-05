@@ -506,7 +506,7 @@ def client_portal_page(doc: dict) -> tuple:
     """Public, branded mobile-first client portal matching the exact official SJ Interiors document design.
     Features:
     - Top sticky client bar with Copy Shareable Link and Download PDF (server-generated ReportLab PDF)
-    - Mobile-first exact replica of the official 3-page plum (or green receipt) aesthetic
+    - Mobile-first exact replica of the official plum document aesthetic
     - In-platform Accept and Decline modals with instant status update (no WhatsApp redirect required)
     - Invoice payment confirmation modal and receipt sharing
     """
@@ -882,7 +882,7 @@ def client_portal_page(doc: dict) -> tuple:
                                 href=f"/documents/pdf/{access_token}",
                                 target="_blank",
                                 cls="btn btn-primary btn-sm fw-bold px-3",
-                                style="background-color: #6b1d49; border-color: #6b1d49;" if kind != "receipt" else "background-color: #1a7a3b; border-color: #1a7a3b;",
+                                style="background-color: #6b1d49; border-color: #6b1d49;",
                                 title="Download exact server-generated PDF",
                             ),
                             cls="d-flex align-items-center gap-2",
@@ -914,8 +914,8 @@ def client_portal_page(doc: dict) -> tuple:
                         Div(
                             Row(
                                 Col(
-                                    H1("SJ Interiors", cls="brand-title mb-0", style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; font-weight: 800; font-size: 1.85rem; letter-spacing: -0.02em;"),
-                                    Div("Deco and Beddings", cls="brand-subtitle", style=f"color: {'#125428' if kind == 'receipt' else '#4a1232'}; font-weight: 600; font-size: 1.05rem; margin-bottom: 2px;"),
+                                    H1("SJ Interiors", cls="brand-title mb-0", style="color: #6b1d49; font-weight: 800; font-size: 1.85rem; letter-spacing: -0.02em;"),
+                                    Div("Deco and Beddings", cls="brand-subtitle", style="color: #4a1232; font-weight: 600; font-size: 1.05rem; margin-bottom: 2px;"),
                                     Div("REDEFINING YOUR SPACE • SIMPLICITY. COMFORT. STYLE.", cls="brand-tagline", style="color: #b87d28; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;"),
                                     lg=6, span=12,
                                 ),
@@ -938,7 +938,7 @@ def client_portal_page(doc: dict) -> tuple:
                                 cls="align-items-start g-3",
                             ),
                             # Solid Accent Line under header (matching sample invoice)
-                            Div(style=f"height: 3px; background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; width: 100%; margin-top: 1rem; margin-bottom: 1.5rem; border-radius: 2px;"),
+                            Div(style="height: 3px; background-color: #6b1d49; width: 100%; margin-top: 1rem; margin-bottom: 1.5rem; border-radius: 2px;"),
                             cls="pb-2",
                         ),
                         # 2. Two-Column Metadata Box (BILLED TO & SERVICE REQUESTED)
@@ -946,7 +946,7 @@ def client_portal_page(doc: dict) -> tuple:
                             Row(
                                 Col(
                                     Div(
-                                        Span("BILLED TO", cls="small fw-bold text-uppercase d-block mb-1", style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; font-size: 0.72rem; letter-spacing: 0.06em;"),
+                                        Span("BILLED TO", cls="small fw-bold text-uppercase d-block mb-1", style="color: #6b1d49; font-size: 0.72rem; letter-spacing: 0.06em;"),
                                         H5(cust_name, cls="fw-bold text-dark mb-1"),
                                         P(cust_email or "client@example.com", cls="small text-muted mb-0"),
                                         P(cust_phone or "Phone not specified", cls="small text-muted mb-0"),
@@ -956,7 +956,7 @@ def client_portal_page(doc: dict) -> tuple:
                                 ),
                                 Col(
                                     Div(
-                                        Span("SERVICE REQUESTED", cls="small fw-bold text-uppercase d-block mb-1", style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; font-size: 0.72rem; letter-spacing: 0.06em;"),
+                                        Span("SERVICE REQUESTED", cls="small fw-bold text-uppercase d-block mb-1", style="color: #6b1d49; font-size: 0.72rem; letter-spacing: 0.06em;"),
                                         H5(title, cls="fw-bold text-dark mb-1"),
                                         P("Valid for 14 days from date issued" if kind != "receipt" else f"Payment acknowledged via {payment_method}", cls="small text-muted mb-0"),
                                         cls="p-3 bg-light rounded-3 border h-100",
@@ -987,9 +987,9 @@ def client_portal_page(doc: dict) -> tuple:
                             Div(
                                 Table(
                                     Thead(Tr(
-                                        Th("ITEM", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 32%;"),
-                                        Th("DETAILS", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 44%;"),
-                                        Th("AMOUNT", cls="text-end", style=f"background-color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.8rem; width: 24%;"),
+                                        Th("ITEM", style="background-color: #6b1d49; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 32%;"),
+                                        Th("DETAILS", style="background-color: #6b1d49; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.6rem; width: 44%;"),
+                                        Th("AMOUNT", cls="text-end", style="background-color: #6b1d49; color: #ffffff; border: none; font-size: 0.8rem; padding: 0.75rem 0.8rem; width: 24%;"),
                                     )),
                                     Tbody(*table_rows),
                                     cls="table table-hover mb-0 align-middle",
@@ -1004,15 +1004,15 @@ def client_portal_page(doc: dict) -> tuple:
                                 Span(
                                     "ESTIMATED INVESTMENT" if kind in {"proposal", "quotation"} else ("TOTAL AMOUNT" if kind == "invoice" else "TOTAL PAYMENT RECEIVED"),
                                     cls="fw-bold text-uppercase small",
-                                    style=f"color: {'#1a7a3b' if kind == 'receipt' else '#6b1d49'}; letter-spacing: 0.05em;",
+                                    style="color: #6b1d49; letter-spacing: 0.05em;",
                                 ),
                                 H4(f"NGN {total:,.2f}", cls="fw-bold mb-0 text-dark", style="letter-spacing: -0.01em;") if kind != "receipt" else Div(
-                                    Div(Span("Payment received: ", cls="text-muted small me-2"), Span(f"NGN {amount_paid:,.2f}", cls="fw-bold text-success me-3"), Span("Invoice balance: ", cls="text-muted small me-2"), Span(f"NGN {balance_due:,.2f}", cls="fw-bold text-dark"), cls="d-flex flex-wrap align-items-center justify-content-end"),
+                                    Div(Span("Payment received: ", cls="text-muted small me-2"), Span(f"NGN {amount_paid:,.2f}", cls="fw-bold me-3", style="color: #6b1d49;"), Span("Invoice balance: ", cls="text-muted small me-2"), Span(f"NGN {balance_due:,.2f}", cls="fw-bold text-dark"), cls="d-flex flex-wrap align-items-center justify-content-end"),
                                     cls="text-end",
                                 ),
                                 cls="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center w-100 gap-2",
                             ),
-                            style=f"background-color: {'#f0fdf4' if kind == 'receipt' else '#faf5f8'}; border: 1.5px solid {'#bbf7d0' if kind == 'receipt' else '#f3d5e5'}; padding: 1rem 1.25rem; border-radius: 0.5rem;",
+                            style="background-color: #faf5f8; border: 1.5px solid #f3d5e5; padding: 1rem 1.25rem; border-radius: 0.5rem;",
                             cls="mb-4",
                         ),
                         # 5. Project Description Box (matching sample invoice)

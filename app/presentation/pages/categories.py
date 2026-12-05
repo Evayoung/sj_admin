@@ -31,7 +31,7 @@ def categories_page(categories: list, selected_fragment: Any = None, list_page: 
                             cls="d-flex align-items-center justify-content-between mb-3",
                         ),
                         _categories_list(categories, list_page),
-                        cls="p-3",
+                        cls="admin-record-list-card",
                     ),
                     lg=5, span=12, cls="mb-3",
                 ),
@@ -81,20 +81,23 @@ def _categories_list(categories: list, page: int = 1) -> Div:
         cat_id = str(cat.get("id", ""))
         preview_id = f"category-preview-{cat_id}"
         items.append(ListItem(
-            title=cat.get("label", "Untitled category"),
-            subtitle=f'/{cat.get("slug", "")}',
-            leading=Icon(cat.get("icon", "tag"), cls="text-primary"),
+            title=Span(cat.get("label", "Untitled category"), cls="admin-record-title"),
+            subtitle=Span(f'/{cat.get("slug", "")}', cls="admin-record-subtitle"),
+            leading=Icon(cat.get("icon") or "tag", cls="text-primary"),
             trailing=Div(
                 Badge("Active" if cat.get("is_active", True) else "Inactive", variant=status_cls),
-                Button("Preview", cls="btn btn-sm btn-outline-secondary", type="button",
+                Div(
+                Button(Icon("eye", aria_hidden="true"), Span("Preview", cls="visually-hidden"), cls="btn btn-sm btn-outline-secondary admin-record-action admin-record-action-preview", type="button", aria_label=f'Preview {cat.get("label", "category")}', title="Preview",
                        data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
-                Button(Span("Edit", cls="admin-edit-label"), Span("Loading", cls="admin-edit-loading"), cls="btn btn-sm btn-primary admin-edit-request", type="button",
+                Button(Icon("pencil", aria_hidden="true"), Span("Edit", cls="visually-hidden admin-edit-label"), Span("Loading", cls="admin-edit-loading visually-hidden"), cls="btn btn-sm btn-primary admin-edit-request admin-record-action", type="button", aria_label=f'Edit {cat.get("label", "category")}', title="Edit",
                 hx_get=f'/categories/editor?category_id={cat.get("id", "")}',
                 hx_target="#category-editor",
                 hx_swap="innerHTML",
                 hx_indicator="#category-editor-loading",
                 ),
-                cls="d-flex align-items-center gap-2 flex-wrap justify-content-end",
+                cls="admin-record-actions",
+                ),
+                cls="admin-record-controls",
             ),
             density="comfortable",
             cls="category-admin-item border rounded-3 px-3 py-2 mb-2",

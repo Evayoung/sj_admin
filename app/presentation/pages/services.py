@@ -31,7 +31,7 @@ def services_page(services: list, selected_fragment: Any = None, list_page: int 
                             cls="d-flex align-items-center justify-content-between mb-3",
                         ),
                         _services_list(services, list_page),
-                        cls="p-3",
+                        cls="admin-record-list-card",
                     ),
                     lg=5, span=12, cls="mb-3",
                 ),
@@ -81,20 +81,23 @@ def _services_list(services: list, page: int = 1) -> Div:
         svc_id = str(svc.get("id", ""))
         preview_id = f"service-preview-{svc_id}"
         items.append(ListItem(
-            title=svc.get("title", "Untitled service"),
-            subtitle=svc.get("summary", "") or "No summary added",
-            leading=Icon(svc.get("icon", "wrench"), cls="text-primary"),
+            title=Span(svc.get("title", "Untitled service"), cls="admin-record-title"),
+            subtitle=Span(svc.get("summary", "") or "No summary added", cls="admin-record-subtitle"),
+            leading=Icon(svc.get("icon") or "wrench", cls="text-primary"),
             trailing=Div(
                 Badge("Active" if svc.get("is_active", True) else "Inactive", variant=status_cls),
-                Button("Preview", cls="btn btn-sm btn-outline-secondary", type="button",
+                Div(
+                Button(Icon("eye", aria_hidden="true"), Span("Preview", cls="visually-hidden"), cls="btn btn-sm btn-outline-secondary admin-record-action admin-record-action-preview", type="button", aria_label=f'Preview {svc.get("title", "service")}', title="Preview",
                        data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
-                Button(Span("Edit", cls="admin-edit-label"), Span("Loading", cls="admin-edit-loading"), cls="btn btn-sm btn-primary admin-edit-request", type="button",
+                Button(Icon("pencil", aria_hidden="true"), Span("Edit", cls="visually-hidden admin-edit-label"), Span("Loading", cls="admin-edit-loading visually-hidden"), cls="btn btn-sm btn-primary admin-edit-request admin-record-action", type="button", aria_label=f'Edit {svc.get("title", "service")}', title="Edit",
                 hx_get=f'/services/editor?service_id={svc.get("id", "")}',
                 hx_target="#service-editor",
                 hx_swap="innerHTML",
                 hx_indicator="#service-editor-loading",
                 ),
-                cls="d-flex align-items-center gap-2 flex-wrap justify-content-end",
+                cls="admin-record-actions",
+                ),
+                cls="admin-record-controls",
             ),
             density="comfortable",
             cls="service-admin-item border rounded-3 px-3 py-2 mb-2",

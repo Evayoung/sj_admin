@@ -33,7 +33,7 @@ def products_page(products: list, categories: list, active_category: str = "all"
                         # Category filter
                         _category_filter(categories, active_category),
                         _products_list(products, active_category, list_page),
-                        cls="p-3",
+                        cls="admin-record-list-card",
                     ),
                     lg=5, span=12, cls="mb-3",
                 ),
@@ -98,21 +98,27 @@ def _products_list(products: list, category: str = "all", page: int = 1) -> Div:
         product_id = str(prod.get("id", ""))
         preview_id = f"product-preview-{product_id}"
         items.append(ListItem(
-            title=prod.get("name", "Untitled product"),
-            subtitle=f'{prod.get("category_slug", "")} · {prod.get("price", "")}',
+            title=Span(prod.get("name", "Untitled product"), cls="admin-record-title"),
+            subtitle=Span(f'{prod.get("category_slug", "")} · {prod.get("price", "")}', cls="admin-record-subtitle"),
             leading=Img(src=prod.get("image_url", ""), alt="", cls="rounded-2", style="width:2.5rem;height:2.5rem;object-fit:cover;") if prod.get("image_url") else Icon("box-seam", cls="text-primary"),
             trailing=Div(
                 Badge(prod.get("stock_status", "in_stock").replace("_", " ").title(), variant=stock_cls),
+                Div(
                 Badge("Featured", variant="warning") if prod.get("is_featured") else "",
-                Button("Preview", cls="btn btn-sm btn-outline-secondary", type="button",
+                Div(
+                Button(Icon("eye", aria_hidden="true"), Span("Preview", cls="visually-hidden"), cls="btn btn-sm btn-outline-secondary admin-record-action admin-record-action-preview", type="button", aria_label=f'Preview {prod.get("name", "product")}', title="Preview",
                        data_bs_toggle="modal", data_bs_target=f"#{preview_id}"),
-                Button(Span("Edit", cls="admin-edit-label"), Span("Loading", cls="admin-edit-loading"), cls="btn btn-sm btn-primary admin-edit-request", type="button",
+                Button(Icon("pencil", aria_hidden="true"), Span("Edit", cls="visually-hidden admin-edit-label"), Span("Loading", cls="admin-edit-loading visually-hidden"), cls="btn btn-sm btn-primary admin-edit-request admin-record-action", type="button", aria_label=f'Edit {prod.get("name", "product")}', title="Edit",
                 hx_get=f'/products/editor?product_id={prod.get("id", "")}',
                 hx_target="#product-editor",
                 hx_swap="innerHTML",
                 hx_indicator="#product-editor-loading",
                 ),
-                cls="d-flex align-items-center gap-2 flex-wrap justify-content-end",
+                cls="admin-record-actions",
+                ),
+                cls="admin-product-badges",
+                ),
+                cls="admin-record-controls",
             ),
             density="comfortable",
             cls="product-admin-item border rounded-3 px-3 py-2 mb-2",

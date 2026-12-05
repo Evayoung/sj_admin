@@ -366,16 +366,46 @@ body {
 .category-admin-item .list-item-content,
 .service-admin-item .list-item-content,
 .product-admin-item .list-item-content { min-width: 0; }
-.category-admin-item .btn,
-.service-admin-item .btn,
-.product-admin-item .btn { min-height: 44px; }
+.category-admin-item .faststrap-list-item-leading,
+.service-admin-item .faststrap-list-item-leading,
+.product-admin-item .faststrap-list-item-leading { margin-inline-end: .25rem; }
+.admin-record-title,
+.admin-record-subtitle { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.admin-record-title { font-weight: 650; white-space: nowrap; }
+.admin-record-subtitle { color: var(--admin-text-muted); font-size: .8rem; white-space: nowrap; }
+.admin-record-controls { flex-direction: column; align-items: flex-end !important; gap: .4rem !important; }
+.admin-record-actions { display: flex; align-items: center; gap: .5rem; }
+.admin-product-badges { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+.product-admin-item .faststrap-list-item-leading img { width: 2rem !important; height: 2rem !important; }
+.admin-record-action { position: relative; width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: .2rem; }
+.admin-record-action::before { content: ""; position: absolute; inset: -4px; }
+.admin-record-action-preview { color: var(--admin-primary-dark) !important; background: #eee7fb !important; border: 1px solid var(--admin-primary) !important; }
+.admin-record-action .bi { font-size: 1rem; }
 
 @media (max-width: 575.98px) {
   .admin-activity-actor { width: 100%; }
   .admin-activity-details { width: 100%; }
   .admin-activity-meta { align-self: stretch; }
   .admin-activity-meta .badge { white-space: normal; overflow-wrap: anywhere; }
-  .category-admin-item, .service-admin-item, .product-admin-item { align-items: flex-start; }
+  .category-admin-item, .service-admin-item, .product-admin-item {
+    align-items: center !important;
+    gap: .5rem !important;
+    padding: .55rem .5rem !important;
+  }
+  .category-admin-item .list-item-content,
+  .service-admin-item .list-item-content,
+  .product-admin-item .list-item-content { flex: 1 1 0%; min-width: 0; }
+  .category-admin-item .faststrap-list-item-trailing,
+  .service-admin-item .faststrap-list-item-trailing,
+  .product-admin-item .faststrap-list-item-trailing { flex: 0 0 auto; }
+  .admin-record-controls { max-width: 4.7rem; }
+  .admin-record-controls > .badge,
+  .admin-product-badges > .badge { max-width: 4.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-record-action { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; min-height: 2.25rem; }
+}
+
+@media (min-width: 576px) {
+  .admin-record-controls { flex-direction: row; align-items: center; gap: .5rem; }
 }
 
 /* ── Login page ──────────────────────────────── */
