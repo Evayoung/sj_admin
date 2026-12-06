@@ -20,8 +20,9 @@ def media_page(files: list) -> list:
                 H3("Upload Media", cls="admin-section-title"),
                 Form(
                     Div(
-                        Input(type="file", name="file", id="media-file", cls="form-control",
-                               accept="image/*", required=True),
+                        Input(type="file", name="files", id="media-files", cls="form-control",
+                               accept="image/jpeg,image/png,image/gif,image/webp", multiple=True, required=True),
+                        P("Select multiple JPEG, PNG, GIF, or WebP images (up to 8 MB each).", cls="form-text text-muted mb-0"),
                         cls="mb-3",
                     ),
                     Button(
@@ -29,7 +30,6 @@ def media_page(files: list) -> list:
                         type="submit", cls="btn btn-primary px-4 fw-semibold",
                         hx_post="/media/upload",
                         hx_encoding="multipart/form-data",
-                        hx_include="#media-file",
                         hx_target="#media-upload-result",
                         hx_swap="innerHTML",
                         hx_disabled_elt="this",
@@ -54,9 +54,10 @@ def media_page(files: list) -> list:
                     Badge(f"{len(files)} Assets", variant="primary", cls="px-3 py-2"),
                     cls="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom",
                 ),
-                _media_grid(files),
+                Div(_media_grid(files), id="media-library-grid"),
                 cls="p-4 border-0 shadow-sm",
             ),
+            id="media-library-section",
         ),
     ]
 

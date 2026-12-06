@@ -53,7 +53,7 @@ def _require_admin_login(req, session):
     return Redirect(f"/login?next_path={quote(next_path, safe='/?=&')}")
 
 
-JS_VERSION = "20261205-document-mobile-polish-3"
+JS_VERSION = "20261205-media-mobile-receipt-1"
 
 app = FastHTML(secret_key=settings.secret_key, session_cookie=settings.session_cookie)
 app.add_middleware(SameOriginMutationMiddleware)
@@ -75,7 +75,7 @@ app.before.append(
     )
 )
 
-add_bootstrap(app, theme=SJ_ADMIN_THEME, mode="light", use_cdn=settings.use_cdn)
+add_bootstrap(app, theme=SJ_ADMIN_THEME, mode="light", use_cdn=settings.use_cdn, include_modern_toast=True)
 add_pwa(
     app,
     name="SJ Interiors Admin",

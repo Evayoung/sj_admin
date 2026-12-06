@@ -34,24 +34,42 @@ def register_media_routes(app: Any) -> None:
         return media_picker_modal_fragment(files)
 
     @app.post("/media/upload")
-    def media_upload(req=None, session=None, file: Any = None):
-        """HTMX: upload a media file."""
-        if not file:
+    async def media_upload(req=None, session=None):
+        """HTMX: upload one or more images and refresh the library in place."""
+        form = await req.form()
+        files = [item for item in form.getlist("files") if getattr(item, "filename", "")]
+        if not files:
             return oob_alert("No file provided.", variant="danger", target="media-upload-result"), toast_fragment("No file provided.", variant="danger")
 
-        try:
-            from app.infrastructure.audit_repository import log_activity
-            content = file.file.read(8 * 1024 * 1024 + 1)
-            url = upload_media(file.filename, content, "")
-            if url:
+        uploaded: list[str] = []
+        failures: list[str] = []
+        from app.infrastructure.audit_repository import log_activity
+        for file in files:
+            try:
+                content = await file.read(8 * 1024 * 1024 + 1)
+                url = upload_media(file.filename, content, "")
+                if not url:
+                    raise RuntimeError("Storage upload failed")
+                uploaded.append(file.filename)
                 log_activity(req, session, "UPLOAD_MEDIA", "media", str(file.filename), f"Uploaded media file '{file.filename}'")
-                return oob_alert("File uploaded successfully to storage!", variant="success", target="media-upload-result"), toast_fragment(f"Uploaded '{file.filename}' to storage!", variant="success")
-        except ValueError as e:
-            return oob_alert(str(e), variant="danger", target="media-upload-result"), toast_fragment("Image was not uploaded.", variant="danger")
-        except Exception:
-            return oob_alert("Upload failed. Check storage access and try again.", variant="danger", target="media-upload-result"), toast_fragment("Upload failed.", variant="danger")
+            except ValueError as e:
+                failures.append(f"{file.filename}: {e}")
+            except Exception:
+                failures.append(f"{file.filename}: upload failed; check storage access and try again")
 
-        return oob_alert("Upload failed. Please check connection.", variant="danger", target="media-upload-result"), toast_fragment("Upload failed. Please check storage connection.", variant="danger")
+        if not uploaded:
+            message = failures[0] if failures else "Upload failed. Check storage access and try again."
+            return oob_alert(message, variant="danger", target="media-upload-result"), toast_fragment(message, variant="danger")
+
+        count = len(uploaded)
+        message = f"Uploaded {count} image{'s' if count != 1 else ''}."
+        if failures:
+            message += f" {len(failures)} could not be uploaded. {failures[0]}"
+        files_now = list_media_files()
+        library = media_page(files_now)[1]
+        library.attrs["hx-swap-oob"] = "outerHTML"
+        variant = "warning" if failures else "success"
+        return oob_alert(message, variant=variant, target="media-upload-result"), library, toast_fragment(message, variant=variant)
 
     @app.post("/media/delete")
     def media_delete(req=None, session=None, file_name: str = ""):

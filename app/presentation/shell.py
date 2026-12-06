@@ -255,6 +255,7 @@ def admin_mobile_drawer(current: str = "/") -> Div:
         title="Menu",
         placement="start",
         cls="admin-mobile-drawer d-lg-none",
+        close_cls="admin-mobile-drawer-close",
         body_cls="admin-mobile-drawer-body",
         dark=False,
     )

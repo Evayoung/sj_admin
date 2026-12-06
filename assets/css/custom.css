@@ -463,12 +463,29 @@ body {
   padding: 0.4rem;
   color: var(--admin-text-dim);
   text-decoration: none;
-  font-size: 0.6rem;
-  transition: color 0.2s;
+  font-size: 0.7rem;
+  transition: color 0.2s, background-color 0.2s;
 }
 
-.admin-bottom-link.active { color: var(--admin-primary); }
-.admin-bottom-small { font-size: 0.55rem; }
+#admin-bottom-nav .admin-bottom-link,
+#admin-bottom-nav .admin-bottom-link:visited { color: #5d536e !important; }
+#admin-bottom-nav .admin-bottom-link:hover,
+#admin-bottom-nav .admin-bottom-link:focus-visible {
+  color: var(--admin-primary-dark) !important;
+  background: #f5f0ff;
+}
+#admin-bottom-nav .admin-bottom-link.active,
+#admin-bottom-nav .admin-bottom-link[aria-current="page"] {
+  color: var(--admin-primary-dark) !important;
+  background: #f1eaff;
+}
+#admin-bottom-nav .admin-bottom-link > .bi,
+#admin-bottom-nav .admin-bottom-link > svg {
+  font-size: 1.25rem;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+.admin-bottom-small { font-size: 0.68rem; }
 
 /* ── Loading bar ─────────────────────────────── */
 .admin-loading-bar {
@@ -511,6 +528,12 @@ body {
 #adminMobileDrawer .btn-close {
   filter: invert(1) grayscale(1) brightness(2) !important;
   opacity: 0.7 !important;
+}
+#adminMobileDrawer .admin-mobile-drawer-close {
+  min-width: 44px;
+  min-height: 44px;
+  opacity: 1 !important;
+  cursor: pointer;
 }
 
 .admin-mobile-drawer-body {
@@ -555,6 +578,7 @@ body {
 
 .admin-mobile-drawer .admin-nav-icon,
 #adminMobileDrawer .admin-nav-icon { color: inherit !important; }
+#adminMobileDrawer .admin-nav-icon { font-size: 1.05rem; }
 
 .admin-editor-loading { display: none; padding: .75rem 1rem; }
 .admin-editor-loading.htmx-request,

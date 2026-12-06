@@ -10,6 +10,16 @@ document.addEventListener('htmx:afterRequest', function() {
   if (loadingBar) loadingBar.style.opacity = '0';
 });
 
+// Ensure the mobile menu's explicit close control closes its Offcanvas drawer.
+document.addEventListener('click', function(event) {
+  const closeButton = event.target.closest('#adminMobileDrawer [data-bs-dismiss="offcanvas"]');
+  if (!closeButton) return;
+  const drawer = document.getElementById('adminMobileDrawer');
+  if (drawer && window.bootstrap && bootstrap.Offcanvas) {
+    bootstrap.Offcanvas.getOrCreateInstance(drawer).hide();
+  }
+});
+
 // Bring mobile editors into view after a list item is opened or saved.
 document.addEventListener('htmx:afterSwap', function(event) {
   const target = event.detail && event.detail.target;

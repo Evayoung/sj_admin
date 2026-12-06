@@ -219,6 +219,7 @@ def register_document_routes(app: Any) -> None:
             balance = max(0.0, total - amount_paid)
             doc_data["amount_paid"] = amount_paid
             doc_data["balance_due"] = balance
+            doc_data["status"] = "paid" if balance == 0 else "partially_paid"
             doc_data["payment_method"] = payment_method
             doc_data["payment_reference"] = payment_reference
             from datetime import datetime as _dt

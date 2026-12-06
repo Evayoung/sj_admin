@@ -41,11 +41,14 @@ def list_media_files() -> list[dict]:
         result = client.storage.from_(BUCKET_NAME).list()
         files = []
         for item in (result or []):
-            if isinstance(item, dict) and item.get("name"):
+            metadata = item.get("metadata") or {} if isinstance(item, dict) else {}
+            # Supabase represents folders as entries without ids or metadata.
+            # They must not abort the whole listing or appear as image assets.
+            if isinstance(item, dict) and item.get("name") and item.get("id"):
                 files.append({
                     "name": item["name"],
                     "id": item.get("id", ""),
-                    "size": item.get("metadata", {}).get("size", 0),
+                    "size": metadata.get("size", 0),
                     "created_at": item.get("created_at", ""),
                 })
         return files

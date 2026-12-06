@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import quote
 
 from fasthtml.common import Div, Form, H3, H5, Input, Label, Option, P, Select, Small, Span, Textarea, A
-from faststrap import Alert, Badge, Button, Card, Icon
+from faststrap import Alert, Badge, Button, Card, Icon, ModernToast
 
 
 def whatsapp_link(phone: str, message: str) -> str:
@@ -156,32 +156,12 @@ def status_alert(message: str, variant: str = "danger") -> Div:
 
 def toast_fragment(message: str, variant: str = "success", title: str = "") -> Div:
     """Toast notification fragment for OOB swap into toast stack."""
-    icon_map = {
-        "success": "check-circle-fill",
-        "danger": "x-circle-fill",
-        "warning": "exclamation-triangle-fill",
-        "info": "info-circle-fill",
-    }
-    icon_name = icon_map.get(variant, "bell-fill")
     display_title = title or ("Success" if variant == "success" else "Notice" if variant == "info" else "Alert")
-    return Div(
-        Div(
-            Div(
-                Icon(icon_name, cls=f"text-{variant} me-2 fs-5"),
-                Div(
-                    P(display_title, cls="fw-bold mb-0 text-dark small"),
-                    P(message, cls="text-secondary small mb-0"),
-                ),
-                cls="d-flex align-items-center flex-grow-1",
-            ),
-            Button(type="button", cls="btn-close ms-2", data_bs_dismiss="toast", aria_label="Close"),
-            cls="toast-header bg-transparent border-0 d-flex justify-content-between align-items-center p-3",
-        ),
-        cls=f"toast show shadow-lg border-0 modern-toast-card modern-toast-{variant}",
-        style="background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(12px); border-radius: 0.75rem; min-width: 280px; margin-bottom: 0.5rem;",
-        role="alert",
-        aria_live="assertive",
-        aria_atomic="true",
+    intent = {"danger": "error", "error": "error", "warning": "warning", "info": "info"}.get(variant, "success")
+    return ModernToast(
+        display_title, message, intent=intent, visual_style="soft", duration=5000,
+        dismissible=True, pause_on_hover=True, cls="modern-toast-card",
+        style="max-width: min(24rem, calc(100vw - 2rem));",
         hx_swap_oob="afterbegin:#toast-container",
     )
 

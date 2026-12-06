@@ -291,11 +291,16 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
     # WhatsApp share message (Personalized thank-you message for receipts)
     clean_phone = cust_phone.replace("+", "").replace(" ", "").replace("-", "")
     if doc_kind == "receipt":
-        paid_val = _format_currency(amount_paid or (doc.get("total_amount", 0) if doc else 0), currency)
+        receipt_total = float(doc.get("total_amount") or 0) if doc else 0
+        paid_val = _format_currency(amount_paid or receipt_total, currency)
+        total_val = _format_currency(receipt_total, currency)
+        balance_val = _format_currency(balance_due, currency)
         wa_msg = quote(
             f"Dear {cust_name},\n\n"
             f"Thank you for choosing SJ Interior Deco and Beddings.\n\n"
-            f"We have received your payment of {paid_val} for '{title}'.\n"
+            f"Receipt total for '{title}': {total_val}.\n"
+            f"Payment received: {paid_val}.\n"
+            f"Balance remaining: {balance_val}.\n"
             f"Your official payment receipt ({doc_num or 'REC-Draft'}) is ready.\n\n"
             f"View & Download Your Official Receipt:\n"
             f"{absolute_token_url or '[secure receipt link unavailable]'}\n\n"
@@ -406,7 +411,7 @@ def document_editor_fragment(doc: dict | None = None, kind: str = "quotation", i
                 ),
                 Div(
                     Label("Amount Paid (₦)", fr="doc-pay-amount", cls="form-label small fw-bold"),
-                    Input(type="number", name="amount_paid", id="doc-pay-amount", value=str(amount_paid or ""),
+                    Input(type="number", name="amount_paid", id="doc-pay-amount", value=str(amount_paid if doc and "amount_paid" in doc else (doc.get("total_amount", "") if doc and doc.get("total_amount") else "")),
                           step="100", min="0", cls="form-control form-control-sm", placeholder="e.g. 150000"),
                     cls="col-md-4 mb-3",
                 ),
